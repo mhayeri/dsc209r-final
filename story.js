@@ -18,6 +18,7 @@ const yearEnding = (i) => `year ending ${MONTHS[+P[i].slice(5)]} ${P[i].slice(0,
 const X_MIN = 2015, X_MAX = 2026.4;
 
 const fmtInt = d3.format(",");
+const fmtRate = d3.format(".1f");
 // round half toward zero, matching the static charts (−58.5% reads −58%)
 const rnd = (v) => Math.sign(v) * Math.ceil(Math.abs(v) - 0.5);
 const pctStr = (v) => (v > 0 ? "+" : v < 0 ? MINUS : "") + Math.abs(rnd(v)) + "%";
@@ -60,7 +61,7 @@ const stagger = (items, gap) => {
   return items;
 };
 const stateLabel = (name, v) => v.pctChange === 0 ? `${name}, at its peak` : `${name} ${pctStr(v.pctChange)}`;
-const stateTip = (name, v) => `<strong>${name}</strong><br>${v.ratePeak} per 100k at peak, ${v.rateNow} now<br>` +
+const stateTip = (name, v) => `<strong>${name}</strong><br>${fmtRate(v.ratePeak)} per 100k at peak, ${fmtRate(v.rateNow)} now<br>` +
   `<span class="tt-sub">${v.pctChange === 0 ? "at its peak" : pctStr(v.pctChange) + " from peak"}, peaked ${yearEnding(v.peakIdx)}</span>`;
 
 const HIGH_STILL = BY_DROP.filter(([, v]) => v.pctChange <= -50 && v.rateNow > NAT.ratePeak).map(([n]) => n).sort();
@@ -99,9 +100,9 @@ function nationalTrend() {
   svg.append("circle").attr("class", "peak-dot").attr("r", 4).attr("cx", x(X[pi])).attr("cy", y(s[pi]));
   svg.append("circle").attr("class", "now-dot").attr("r", 4).attr("cx", x(X[s.length - 1])).attr("cy", y(s[s.length - 1]));
 
-  svg.append("text").attr("class", "anno").attr("x", x(X[pi]) - 6).attr("y", y(s[pi]) - 10)
+  svg.append("text").attr("class", "anno").attr("x", x(X[pi]) - 6).attr("y", y(s[pi]) - 24)
     .attr("text-anchor", "end").attr("font-weight", "700").text(`Peak: ${fmtInt(s[pi])}`);
-  svg.append("text").attr("class", "anno").attr("x", x(X[pi]) - 6).attr("y", y(s[pi]) + 4)
+  svg.append("text").attr("class", "anno").attr("x", x(X[pi]) - 6).attr("y", y(s[pi]) - 10)
     .attr("text-anchor", "end").attr("fill", GRAY).attr("font-size", "10px").text(yearEnding(pi));
 
   svg.append("text").attr("class", "anno-blue").attr("x", x(2024.9)).attr("y", y(92000))
@@ -235,7 +236,9 @@ function stateFocus() {
 
   const line = d3.line().defined((d) => d.v != null).x((d) => x(d.x)).y((d) => y(d.v));
   svg.append("path").datum(sNat.map((v, i) => ({ x: X[i], v }))).attr("class", "nat-line").attr("d", line);
-  svg.append("text").attr("class", "axis-label").attr("x", x(X_MAX)).attr("y", y(sNat.at(-1))).attr("dy", "-0.4em").attr("text-anchor", "end").text("U.S.");
+  const usBelow = sState.at(-1) >= sNat.at(-1);
+  svg.append("text").attr("class", "axis-label halo").attr("x", x(X_MAX)).attr("y", y(sNat.at(-1)))
+    .attr("dy", usBelow ? "1.2em" : "-0.6em").attr("text-anchor", "end").text("U.S.");
   svg.append("path").datum(sState.map((v, i) => ({ x: X[i], v }))).attr("class", "state-line").attr("d", line);
 
   if (sp) {
@@ -246,9 +249,9 @@ function stateFocus() {
 
   d3.select("#focus-readout").html(
     sp
-      ? `<b>${name}</b> peaked at ${sp.ratePeak} per 100k (${yearEnding(sp.peakIdx)}) and is now ${sp.rateNow}, ` +
+      ? `<b>${name}</b> peaked at ${fmtRate(sp.ratePeak)} per 100k (${yearEnding(sp.peakIdx)}) and is now ${fmtRate(sp.rateNow)}, ` +
         `${sp.pctChange === 0 ? "still at its peak" : "down " + Math.abs(rnd(sp.pctChange)) + "%"}. ` +
-        `The U.S. is at ${NAT.rateNow}, down ${Math.abs(rnd(NAT.pctChange))}% from ${NAT.ratePeak}.`
+        `The U.S. is at ${fmtRate(NAT.rateNow)}, down ${Math.abs(rnd(NAT.pctChange))}% from ${fmtRate(NAT.ratePeak)}.`
       : `<b>${name}</b>: no peak comparison in this build.`
   );
 }
@@ -289,7 +292,7 @@ function updateReadouts() {
   const v = data.statePeak[selected], n = `<b>${selected}</b>`;
   const rank = RANK.get(selected);
   d3.select("#slope-readout").html(
-    `${n}: ${v.ratePeak} per 100k at its peak, ${v.rateNow} now, ` +
+    `${n}: ${fmtRate(v.ratePeak)} per 100k at its peak, ${fmtRate(v.rateNow)} now, ` +
     `${v.pctChange === 0 ? "still at its peak" : "down " + Math.abs(rnd(v.pctChange)) + "%"}. Rank ${rank} of ${ENTRIES.length} by size of drop.`);
 
   const months = v.peakIdx - NAT.peakIdx;
@@ -298,7 +301,7 @@ function updateReadouts() {
       ? `${n} has not come down yet. Its latest 12-month total is its highest.`
       : months === 0
         ? `${n} peaked in the ${yearEnding(v.peakIdx)}, in the same month as the U.S. peak.`
-        : `${n} peaked in the ${yearEnding(v.peakIdx)}, ${Math.abs(months)} months ${months < 0 ? "before" : "after"} the U.S. peak.`);
+        : `${n} peaked in the ${yearEnding(v.peakIdx)}, ${Math.abs(months)} month${Math.abs(months) === 1 ? "" : "s"} ${months < 0 ? "before" : "after"} the U.S. peak.`);
 
   const diff = Math.abs(rnd(v.pctChange)) - Math.abs(rnd(NAT.pctChange));
   d3.select("#spread-readout").html(
@@ -343,7 +346,7 @@ function slopeChart() {
   if (HIGH_STILL.length) {
     noteRow(58, joinNames(HIGH_STILL));
     noteRow(72, "fell by more than half and are still");
-    noteRow(86, `above the U.S. rate at its peak (${NAT.ratePeak}).`);
+    noteRow(86, `above the U.S. rate at its peak (${fmtRate(NAT.ratePeak)}).`);
   }
 
   svg.append("g").attr("class", "slope-hits").selectAll("line.slope-hit").data(ENTRIES, (d) => d[0]).join("line")
@@ -366,15 +369,16 @@ function drawSlopeFg() {
   // stagger first, then draw each item's own labels inside its g.lk so they fade with the line
   const usR = [{ key: "__us_now", ty: y(NAT.rateNow), y: y(NAT.rateNow), text: `U.S. ${pctStr(NAT.pctChange)}`, fill: INK },
     { key: "__us_peak", ty: y(NAT.ratePeak), y: y(NAT.ratePeak), text: "U.S. rate at its peak", fill: GRAY }];
-  const usL = [{ key: "__us_left", ty: y(NAT.ratePeak), y: y(NAT.ratePeak), text: `U.S. ${NAT.ratePeak}`, fill: INK }];
+  const usL = [{ key: "__us_left", ty: y(NAT.ratePeak), y: y(NAT.ratePeak), text: `U.S. ${fmtRate(NAT.ratePeak)}`, fill: INK }];
   const right = stagger([...items.map((it) => ({ key: it.name, ty: y(it.v.rateNow), y: y(it.v.rateNow) })), ...usR], 13);
   const left = stagger([...items.map((it) => ({ key: it.name, ty: y(it.v.ratePeak), y: y(it.v.ratePeak) })), ...usL], 12);
   const rPos = new Map(right.map((d) => [d.key, d])), lPos = new Map(left.map((d) => [d.key, d]));
 
   [...right.filter((d) => d.text), ...left.filter((d) => d.text)].forEach((d) => {
-    const isR = rPos.has(d.key) && right.includes(d);
-    if (isR && Math.abs(d.y - d.ty) > 2) g.append("line").attr("class", "leader").attr("x1", xR + 3).attr("y1", d.ty).attr("x2", xR + 9).attr("y2", d.y);
-    g.append("text").attr("class", "slope-label halo").attr("fill", d.fill).attr("x", isR ? xR + 12 : xL - 8).attr("y", d.y)
+    const isR = right.includes(d);
+    if (Math.abs(d.y - d.ty) > 2) g.append("line").attr("class", "leader")
+      .attr("x1", isR ? xR + 3 : xL - 3).attr("y1", d.ty).attr("x2", isR ? xR + 9 : xL - 9).attr("y2", d.y);
+    g.append("text").attr("class", "slope-label halo").attr("fill", d.fill).attr("x", isR ? xR + 12 : xL - 12).attr("y", d.y)
       .attr("dy", "0.32em").attr("text-anchor", isR ? null : "end").text(d.text);
   });
 
@@ -390,8 +394,9 @@ function drawSlopeFg() {
     if (Math.abs(r.y - r.ty) > 2) lk.append("line").attr("class", "leader").attr("x1", xR + 3).attr("y1", r.ty).attr("x2", xR + 9).attr("y2", r.y);
     lk.append("text").attr("class", "slope-label halo").attr("fill", c).style("font-size", isSel ? "11.5px" : null)
       .style("font-weight", isSel ? 700 : null).attr("x", xR + 12).attr("y", r.y).attr("dy", "0.32em").text(stateLabel(name, v));
-    lk.append("text").attr("class", "slope-label halo").attr("fill", c).attr("x", xL - 8).attr("y", l.y).attr("dy", "0.32em")
-      .attr("text-anchor", "end").text(v.ratePeak);
+    if (Math.abs(l.y - l.ty) > 2) lk.append("line").attr("class", "leader").attr("x1", xL - 3).attr("y1", l.ty).attr("x2", xL - 9).attr("y2", l.y);
+    lk.append("text").attr("class", "slope-label halo").attr("fill", c).attr("x", xL - 12).attr("y", l.y).attr("dy", "0.32em")
+      .attr("text-anchor", "end").text(fmtRate(v.ratePeak));
   });
 }
 
@@ -438,10 +443,17 @@ function updateYourState() {
   let html;
   if (DROPS.some(([k]) => k === selected)) html = `${n} is one of the five largest drops, rank ${rank} of ${tot}.`;
   else if (HOLDOUTS.some(([k]) => k === selected)) html = `${n} is one of the five states closest to their peak.`;
-  else html = `${n} ranks ${rank} of ${tot} by size of drop, ` +
-    `${v.pctChange === 0 ? "still at its peak" : `down ${Math.abs(rnd(v.pctChange))}% from its ${P[v.peakIdx].slice(0, 4)} peak`}. ` +
-    `The five largest drops are all down at least ${Math.abs(rnd(DROPS[4][1].pctChange))}%. ` +
-    `The five closest to peak are all within ${Math.abs(rnd(HOLDOUTS[4][1].pctChange))}%.`;
+  else {
+    // one decimal only when the selected state's rounded value would tie the threshold's
+    const thr = (edge) => {
+      const e = edge[1].pctChange;
+      return Math.abs(rnd(v.pctChange)) === Math.abs(rnd(e)) ? Math.abs(e).toFixed(1) : String(Math.abs(rnd(e)));
+    };
+    html = `${n} ranks ${rank} of ${tot} by size of drop, ` +
+      `${v.pctChange === 0 ? "still at its peak" : `down ${Math.abs(rnd(v.pctChange))}% from its ${P[v.peakIdx].slice(0, 4)} peak`}. ` +
+      `The five largest drops are all down at least ${thr(DROPS[4])}%. ` +
+      `The five closest to peak are all within ${thr(HOLDOUTS[4])}%.`;
+  }
   d3.select("#multiples .mini-note").html(html + " The dashed line is the U.S. rate.");
 }
 
@@ -476,7 +488,7 @@ function peakTiming() {
     .attr("r", 4.5)
     .attr("fill", ([, v]) => (v.pctChange === 0 ? ORANGE : shade(v.pctChange)))
     .call(link)
-    .on("mousemove", (event, [name, v]) => showTip(event, `<strong>${name}</strong><br>peaked ${yearEnding(v.peakIdx)}<br><span class="tt-sub">${v.ratePeak} per 100k, ${pctStr(v.pctChange)} since</span>`))
+    .on("mousemove", (event, [name, v]) => showTip(event, `<strong>${name}</strong><br>peaked ${yearEnding(v.peakIdx)}<br><span class="tt-sub">${fmtRate(v.ratePeak)} per 100k, ${v.pctChange === 0 ? "at its peak now" : pctStr(v.pctChange) + " since"}</span>`))
     .on("mouseleave", hideTip);
 
   svg.append("g").attr("class", "timing-labels");
@@ -493,17 +505,24 @@ function drawTimingLabels() {
   add(first, `${first}, first to peak`);
   add(tallest, tallest);
   add(BY_DROP[0][0], stateLabel(...BY_DROP[0]), 14);
-  ENTRIES.filter(([, v]) => v.pctChange === 0).forEach(([n]) => add(n, `${n}, at its peak now`));
+  ENTRIES.filter(([, v]) => v.pctChange === 0).forEach(([n, v]) => add(n, stateLabel(n, v), 14));
   add(selected, selected);
   if (preview && preview !== selected) add(preview, preview);
+  const boxes = [];
+  const hit = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
   for (const [name, { text, dy }] of anchors) {
     const v = data.statePeak[name];
     const cx = x(xOf(v.peakIdx)), cy = y(v.ratePeak);
-    const end = cx > W - 170;
-    g.append("text").attr("class", "slope-label halo").attr("fill", INK)
-      .style("font-weight", name === selected ? 700 : null)
-      .attr("text-anchor", end ? "end" : "start")
-      .attr("x", cx + (end ? -8 : 8)).attr("y", cy + (dy ?? -8)).text(text);
+    const end = cx > W - 170, d0 = dy ?? -8, d1 = d0 === 14 ? -8 : 14;
+    const t = g.append("text").attr("class", "slope-label halo").attr("fill", INK)
+      .style("font-weight", name === selected ? 700 : null).text(text);
+    let bb;
+    for (const [e, d] of [[end, d0], [!end, d0], [end, d1], [!end, d1]]) {
+      t.attr("text-anchor", e ? "end" : "start").attr("x", cx + (e ? -8 : 8)).attr("y", cy + d);
+      bb = t.node().getBBox();
+      if (bb.x >= timing.m.left && bb.x + bb.width <= W && !boxes.some((b) => hit(bb, b))) break;
+    }
+    boxes.push(bb);
   }
 }
 
@@ -560,11 +579,14 @@ function drawSpreadLabels() {
   place(BY_DROP[0][0], 74); place(BY_DROP.at(-1)[0], 74);
   place(selected, 58);
   place(preview, 44);
-  for (const [name, ly] of lanes) {
-    const p = spread.pts.find((q) => q.name === name);
+  const placed = [...lanes].map(([name, ly]) => ({ name, ly, p: spread.pts.find((q) => q.name === name) }));
+  // all leaders first, then all texts, so text halos mask leaders
+  for (const { name, ly, p } of placed) {
     const rad = name === selected ? 7 : name === preview ? 6.5 : 5.5;
-    const lx = Math.max(m.left + 70, Math.min(W - m.right - 70, p.cx));
     g.append("line").attr("class", "leader").attr("x1", p.cx).attr("y1", ly + 3).attr("x2", p.cx).attr("y2", p.cy - rad - 1);
+  }
+  for (const { name, ly, p } of placed) {
+    const lx = Math.max(m.left + 70, Math.min(W - m.right - 70, p.cx));
     g.append("text").attr("class", "slope-label halo").attr("fill", INK).style("font-weight", name === selected ? 700 : null)
       .attr("text-anchor", "middle").attr("x", lx).attr("y", ly).text(stateLabel(name, p.v));
   }
@@ -589,7 +611,7 @@ function fillFacts() {
     natMonths: String(LAST - NAT.peakIdx),
     natPeakLabel: monthYear(NAT.peakIdx),
     natLowSince: lowIdx == null ? "" : monthYear(lowIdx),
-    natPeakRate: String(NAT.ratePeak),
+    natPeakRate: fmtRate(NAT.ratePeak),
     latestLabel: monthYear(LAST),
     nStates: String(ENTRIES.length),
     nBeyondNat: String(ENTRIES.filter(([, v]) => v.pctChange < NAT.pctChange).length),
@@ -603,7 +625,7 @@ function fillFacts() {
     peakSpanYears: String(Math.round((lastPk[1].peakIdx - first[1].peakIdx) / 12)),
     nEarly: String(early.length), nLate: String(late.length),
     medEarly: pctOf(d3.median(early, ([, v]) => v.pctChange)), medLate: pctOf(d3.median(late, ([, v]) => v.pctChange)),
-    earlyHoldout: earlyHold[0], earlyHoldoutPct: pctOf(earlyHold[1].pctChange), earlyHoldoutYear: yr(earlyHold[1].peakIdx),
+    ...(earlyHold ? { earlyHoldout: earlyHold[0], earlyHoldoutPct: pctOf(earlyHold[1].pctChange), earlyHoldoutYear: yr(earlyHold[1].peakIdx) } : {}),
     nWithin6: String(ENTRIES.filter(([, v]) => Math.abs(v.peakIdx - NAT.peakIdx) <= 6).length),
     synPct: pctOf(np.synthetic.pctChange), synPeakYear: yr(np.synthetic.peakIdx),
     heroinPct: pctOf(np.heroin.pctChange), heroinPeakYear: yr(np.heroin.peakIdx),
@@ -612,7 +634,7 @@ function fillFacts() {
   d3.selectAll("[data-fact]").each(function () {
     const key = this.dataset.fact;
     if (key in FACTS) this.textContent = FACTS[key];
-    else console.warn("unknown fact", key);
+    else if (!key.startsWith("earlyHoldout")) console.warn("unknown fact", key); // early-holdout facts are skipped when that group is empty
   });
   return FACTS;
 }

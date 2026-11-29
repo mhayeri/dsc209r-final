@@ -137,7 +137,6 @@ figcaption { font-size: 0.82rem; color: var(--muted); margin-top: 0.35em; max-wi
   z-index: 10; max-width: 15em; }
 .tooltip .tt-sub { color: var(--muted); font-size: 0.78rem; }
 
-/* writeup */
 /* write-up: collapsed and secondary, below the takeaway */
 .writeup { margin-top: 3em; padding-top: 0.8em; border-top: 1px solid var(--rule);
   max-width: 74ch; font-size: 0.88rem; color: var(--muted); }
@@ -145,6 +144,5 @@ figcaption { font-size: 0.82rem; color: var(--muted); margin-top: 0.35em; max-wi
 .writeup summary:hover { color: var(--ink); }
 .writeup h3 { font-size: 0.95rem; margin: 1em 0 0.2em; color: #333; }
 .writeup p { margin: 0.4em 0; }
-.data-note { color: var(--muted); font-size: 0.84rem; max-width: 80ch; }
 footer { margin-top: 2.5em; font-size: 0.82rem; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 1em; }
 footer a { font-weight: 600; }
