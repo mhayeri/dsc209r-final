@@ -1,8 +1,8 @@
 import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7.9.0/+esm";
 import * as topojson from "https://cdn.jsdelivr.net/npm/topojson-client@3/+esm";
 
-// After the Peak - story page. One pass of rough charts straight from data.json,
-// plus the one working interaction (pick a state, trace it against the U.S. line).
+// After the Peak - story page. Charts built straight from data.json, linked by one
+// selected state (click or dropdown) and a hover preview.
 const [data, us] = await Promise.all([
   d3.json("data.json"),
   d3.json("https://cdn.jsdelivr.net/npm/us-atlas@3/states-albers-10m.json"),
@@ -44,6 +44,32 @@ function showTip(event, html) {
   tooltip.style("left", `${Math.max(0, left)}px`).style("top", `${Math.max(0, top)}px`);
 }
 const hideTip = () => tooltip.attr("hidden", true);
+
+// ---------------------------------------------------------------- shared data + selection helpers
+const ENTRIES = Object.entries(data.statePeak); // [name, {peakIdx, ratePeak, rateNow, pctChange,...}]
+const BY_DROP = [...ENTRIES].sort((a, b) => a[1].pctChange - b[1].pctChange);
+const DROPS = BY_DROP.slice(0, 5), HOLDOUTS = BY_DROP.slice(-5).reverse();
+const RANK = new Map(BY_DROP.map(([n], i) => [n, i + 1]));
+const NAT = data.nationalPeak.total, LAST = P.length - 1;
+const monthYear = (i) => `${MONTHS[+P[i].slice(5)]} ${P[i].slice(0, 4)}`;
+const joinNames = (a) => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a.at(-1);
+const nm = (d) => d?.properties?.name ?? (Array.isArray(d) ? d[0] : d);
+const stagger = (items, gap) => {
+  items.sort((a, b) => a.y - b.y);
+  for (let k = 1; k < items.length; k++) if (items[k].y - items[k - 1].y < gap) items[k].y = items[k - 1].y + gap;
+  return items;
+};
+const stateLabel = (name, v) => v.pctChange === 0 ? `${name}, at its peak` : `${name} ${pctStr(v.pctChange)}`;
+const stateTip = (name, v) => `<strong>${name}</strong><br>${v.ratePeak} per 100k at peak, ${v.rateNow} now<br>` +
+  `<span class="tt-sub">${v.pctChange === 0 ? "at its peak" : pctStr(v.pctChange) + " from peak"}, peaked ${yearEnding(v.peakIdx)}</span>`;
+
+let selected = "California", preview = null;
+function link(sel) {
+  return sel.classed("lk", true)
+    .on("mouseenter.link", (e, d) => previewState(nm(d)))
+    .on("mouseleave.link", () => previewState(null))
+    .on("click.link", (e, d) => selectState(nm(d)));
+}
 
 // ---------------------------------------------------------------- Act 1: national trend
 function nationalTrend() {
@@ -134,7 +160,6 @@ function drugsIndexed() {
 const features = topojson.feature(us, us.objects.states).features;
 const borders = topojson.mesh(us, us.objects.states, (a, b) => a !== b);
 const geoPath = d3.geoPath();
-let selected = "West Virginia";
 
 function renderMap() {
   const svg = d3.select("#map");
@@ -143,17 +168,19 @@ function renderMap() {
     .attr("d", geoPath)
     .attr("fill", (f) => {
       const st = data.statePeak[f.properties.name];
-      return st ? shade(st.pctChange) : "#eee";
+      return st ? (st.pctChange === 0 ? ORANGE : shade(st.pctChange)) : "#eee";
     })
-    .classed("nm-outline", (f) => f.properties.name === "New Mexico")
     .on("mousemove", (event, f) => {
       const st = data.statePeak[f.properties.name];
       showTip(event, `<strong>${f.properties.name}</strong><br>` +
         (st ? `${st.pctChange === 0 ? "at its peak" : pctStr(st.pctChange) + " from peak"}<br><span class="tt-sub">peaked ${yearEnding(st.peakIdx)}</span>` : "no comparable value"));
     })
     .on("mouseleave", hideTip)
-    .on("click", (event, f) => { if (data.statePeak[f.properties.name]) selectState(f.properties.name); });
+    .on("mouseenter.link", (e, f) => previewState(nm(f)))
+    .on("mouseleave.link", () => previewState(null))
+    .on("click.link", (e, f) => selectState(nm(f)));
   svg.append("path").datum(borders).attr("class", "borders").attr("d", geoPath);
+  svg.append("path").attr("class", "sel-outline");
 }
 
 function stateFocus() {
@@ -161,6 +188,7 @@ function stateFocus() {
   const sp = data.statePeak[name];
   const W = 440, H = 300, m = { top: 18, right: 34, bottom: 28, left: 46 };
   const svg = d3.select("#chart-state");
+  if (svg.empty()) return;
   svg.selectAll("*").remove();
   const sState = data.rate.total[name];
   const sNat = data.nationalRate.total;
@@ -177,14 +205,17 @@ function stateFocus() {
   svg.append("text").attr("class", "axis-label").attr("x", x(X_MAX)).attr("y", y(sNat.at(-1))).attr("dy", "-0.4em").attr("text-anchor", "end").text("U.S.");
   svg.append("path").datum(sState.map((v, i) => ({ x: X[i], v }))).attr("class", "state-line").attr("d", line);
 
-  if (sp) svg.append("circle").attr("class", "peak-mark").attr("r", 4.5).attr("cx", x(X[sp.peakIdx])).attr("cy", y(sp.ratePeak));
+  if (sp) {
+    svg.append("circle").attr("class", "peak-mark").attr("r", 4.5).attr("cx", x(X[sp.peakIdx])).attr("cy", y(sp.ratePeak));
+    svg.append("text").attr("class", "axis-label").attr("x", x(X[sp.peakIdx])).attr("y", y(sp.ratePeak)).attr("dy", -8)
+      .attr("text-anchor", "middle").text("peak");
+  }
 
-  const nat = data.nationalPeak.total;
   d3.select("#focus-readout").html(
     sp
       ? `<b>${name}</b> peaked at ${sp.ratePeak} per 100k (${yearEnding(sp.peakIdx)}) and is now ${sp.rateNow}, ` +
         `${sp.pctChange === 0 ? "still at its peak" : "down " + Math.abs(rnd(sp.pctChange)) + "%"}. ` +
-        `The U.S. is at ${nat.rateNow}, down ${Math.abs(rnd(nat.pctChange))}% from ${nat.ratePeak}.`
+        `The U.S. is at ${NAT.rateNow}, down ${Math.abs(rnd(NAT.pctChange))}% from ${NAT.ratePeak}.`
       : `<b>${name}</b>: no peak comparison in this build.`
   );
 }
@@ -195,103 +226,216 @@ function statePicker() {
   sel.property("value", selected).on("change", (e) => selectState(e.target.value));
 }
 
+// ---------------------------------------------------------------- selection core
 function selectState(name) {
-  selected = name;
+  if (!data.statePeak[name]) return;
+  selected = name; preview = null;
   d3.select("#state-pick").property("value", name);
-  d3.selectAll("#map .state").classed("selected", (f) => f.properties.name === name);
-  stateFocus();
+  stateFocus(); updateReadouts(); updateYourState(); highlight();
+  d3.selectAll("#chart-timing .timing-dot.is-sel, #chart-spread .spread-dot.is-sel").raise();
+}
+function previewState(name) {
+  if (name && !data.statePeak[name]) name = null;
+  if (name === preview) return;
+  preview = name; highlight();
+}
+function highlight() {
+  d3.selectAll(".linked").classed("previewing", !!preview && preview !== selected);
+  d3.selectAll("#map .state, .lk")
+    .classed("is-sel", (d) => nm(d) === selected)
+    .classed("is-prev", (d) => !!preview && nm(d) === preview);
+  d3.select("#map .sel-outline").attr("d", geoPath(features.find((f) => f.properties.name === selected)));
+  d3.selectAll("#chart-timing .timing-dot")
+    .attr("r", (d) => nm(d) === selected ? 7 : nm(d) === preview ? 6 : 4.5);
+  d3.selectAll("#chart-spread .spread-dot")
+    .attr("r", (d) => nm(d) === selected ? 7 : nm(d) === preview ? 6.5 : 5.5);
+  drawSlopeFg(); drawTimingLabels();
 }
 
-// ---------------------------------------------------------------- Act 4: slope chart (rough)
+function updateReadouts() {
+  const v = data.statePeak[selected], n = `<b>${selected}</b>`;
+  const rank = RANK.get(selected);
+  d3.select("#slope-readout").html(
+    `${n}: ${v.ratePeak} per 100k at its peak, ${v.rateNow} now, ` +
+    `${v.pctChange === 0 ? "still at its peak" : "down " + Math.abs(rnd(v.pctChange)) + "%"}. Rank ${rank} of ${ENTRIES.length} by size of drop.`);
+
+  const months = v.peakIdx - NAT.peakIdx;
+  d3.select("#timing-readout").html(
+    v.pctChange === 0
+      ? `${n} has not come down yet. Its latest 12-month total is its highest.`
+      : months === 0
+        ? `${n} peaked in the ${yearEnding(v.peakIdx)}, in the same month as the U.S. peak.`
+        : `${n} peaked in the ${yearEnding(v.peakIdx)}, ${Math.abs(months)} months ${months < 0 ? "before" : "after"} the U.S. peak.`);
+
+  const diff = Math.abs(rnd(v.pctChange)) - Math.abs(rnd(NAT.pctChange));
+  d3.select("#spread-readout").html(
+    v.pctChange === 0
+      ? `${n} is at its peak, while the U.S. is down ${Math.abs(rnd(NAT.pctChange))}%.`
+      : `${n} is down ${Math.abs(rnd(v.pctChange))}%, ` +
+        (diff === 0 ? "the same as the U.S." : `${Math.abs(diff)} percentage points ${diff > 0 ? "more" : "less"} than the U.S.`));
+}
+
+// ---------------------------------------------------------------- Act 4: slope chart
+const slope = {};
+
 function slopeChart() {
-  const entries = Object.entries(data.statePeak); // [name, {ratePeak, rateNow, pctChange,...}]
-  const W = 900, H = 460, m = { top: 24, right: 150, bottom: 30, left: 150 };
+  const W = 900, H = 460, m = { top: 30, bottom: 24 };
+  const axisX = 64, xL = 230, xR = 640;
   const svg = d3.select("#chart-slope");
-  const xL = m.left + 60, xR = W - m.right - 60;
-  const y = d3.scaleLinear().domain([0, d3.max(entries, ([, v]) => v.ratePeak) * 1.05]).nice().range([H - m.bottom, m.top]);
-  svg.append("g").attr("class", "axis").attr("transform", `translate(${xL},0)`).call(d3.axisLeft(y).ticks(6));
-  svg.append("text").attr("class", "axis-label").attr("x", xL).attr("y", m.top - 8).attr("text-anchor", "middle").text("at peak");
-  svg.append("text").attr("class", "axis-label").attr("x", xR).attr("y", m.top - 8).attr("text-anchor", "middle").text("now");
-  svg.append("text").attr("class", "axis-label").attr("transform", `translate(${xL - 44},${(m.top + H - m.bottom) / 2}) rotate(-90)`).attr("text-anchor", "middle").text("deaths per 100k");
+  if (svg.empty()) return;
+  svg.classed("linked", true);
+  const y = d3.scaleLinear().domain([0, d3.max(ENTRIES, ([, v]) => v.ratePeak) * 1.05]).nice().range([H - m.bottom, m.top]);
+  Object.assign(slope, { y, xL, xR });
 
-  // all states as faint background slopes
-  entries.forEach(([, v]) => {
-    svg.append("line").attr("class", "slope-bg").attr("x1", xL).attr("y1", y(v.ratePeak)).attr("x2", xR).attr("y2", y(v.rateNow));
-  });
+  svg.append("g").attr("class", "axis").attr("transform", `translate(${axisX},0)`)
+    .call(d3.axisLeft(y).ticks(6))
+    .call((g) => g.selectAll(".tick line").clone().attr("x2", xR - axisX).attr("class", "gridline"));
+  svg.append("text").attr("class", "axis-label").attr("transform", `translate(18,${(m.top + H - m.bottom) / 2}) rotate(-90)`).attr("text-anchor", "middle").text("deaths per 100k");
+  svg.append("text").attr("class", "axis-label").attr("x", xL).attr("y", 18).attr("text-anchor", "middle").text("at each state's peak");
+  svg.append("text").attr("class", "axis-label").attr("x", xR).attr("y", 18).attr("text-anchor", "middle").text(`now (${yearEnding(LAST)})`);
 
-  // highlight the 5 biggest drops + the one state still at peak
-  const byDrop = [...entries].sort((a, b) => a[1].pctChange - b[1].pctChange);
-  const hi = byDrop.slice(0, 5).concat(byDrop.filter(([, v]) => v.pctChange === 0));
-  // stagger right-side labels
-  const lab = hi.map(([name, v]) => ({ name, v, y: y(v.rateNow) })).sort((a, b) => a.y - b.y);
-  for (let k = 1; k < lab.length; k++) if (lab[k].y - lab[k - 1].y < 13) lab[k].y = lab[k - 1].y + 13;
-  const labY = Object.fromEntries(lab.map((d) => [d.name, d.y]));
-  hi.forEach(([name, v]) => {
-    const c = v.pctChange === 0 ? ORANGE : BLUE;
-    svg.append("line").attr("class", "slope-hi").attr("stroke", c).attr("x1", xL).attr("y1", y(v.ratePeak)).attr("x2", xR).attr("y2", y(v.rateNow));
-    svg.append("circle").attr("class", "slope-dot").attr("fill", c).attr("r", 3.5).attr("cx", xL).attr("cy", y(v.ratePeak));
-    svg.append("circle").attr("class", "slope-dot").attr("fill", c).attr("r", 3.5).attr("cx", xR).attr("cy", y(v.rateNow));
-    svg.append("text").attr("class", "slope-label").attr("fill", c).attr("x", xR + 8).attr("y", labY[name]).attr("dy", "0.32em")
-      .text(`${name} ${pctStr(v.pctChange)}`);
-    svg.append("text").attr("class", "slope-label").attr("fill", GRAY).attr("x", xL - 8).attr("y", y(v.ratePeak)).attr("dy", "0.32em").attr("text-anchor", "end").text(v.ratePeak);
+  svg.append("g").attr("class", "slope-bgs").selectAll("line.slope-bg").data(ENTRIES, (d) => d[0]).join("line")
+    .attr("class", "slope-bg")
+    .attr("x1", xL).attr("y1", ([, v]) => y(v.ratePeak)).attr("x2", xR).attr("y2", ([, v]) => y(v.rateNow));
+
+  svg.append("g").attr("class", "slope-fg");
+
+  svg.append("g").attr("class", "slope-hits").selectAll("line.slope-hit").data(ENTRIES, (d) => d[0]).join("line")
+    .attr("class", "slope-hit")
+    .attr("x1", xL).attr("y1", ([, v]) => y(v.ratePeak)).attr("x2", xR).attr("y2", ([, v]) => y(v.rateNow))
+    .call(link)
+    .on("mousemove", (event, [name, v]) => showTip(event, stateTip(name, v)))
+    .on("mouseleave", hideTip);
+}
+
+function drawSlopeFg() {
+  const g = d3.select("#chart-slope .slope-fg");
+  if (g.empty()) return;
+  g.selectAll("*").remove();
+  const { y, xL, xR } = slope;
+  const names = [...new Set([...DROPS.map((d) => d[0]), ...ENTRIES.filter((d) => d[1].pctChange === 0).map((d) => d[0]), selected, preview].filter(Boolean))];
+  const items = names.map((name) => ({ name, v: data.statePeak[name] }));
+  const colour = ({ name, v }) => name === selected ? INK : name === preview ? "#555" : v.pctChange === 0 ? ORANGE : BLUE;
+
+  // stagger first, then draw each item's own labels inside its g.lk so they fade with the line
+  const right = stagger(items.map((it) => ({ key: it.name, ty: y(it.v.rateNow), y: y(it.v.rateNow) })), 13);
+  const left = stagger(items.map((it) => ({ key: it.name, ty: y(it.v.ratePeak), y: y(it.v.ratePeak) })), 12);
+  const rPos = new Map(right.map((d) => [d.key, d])), lPos = new Map(left.map((d) => [d.key, d]));
+
+  items.forEach((it) => {
+    const { name, v } = it, c = colour(it), isSel = name === selected;
+    const lk = g.append("g").datum([name, v]).attr("class", "lk")
+      .classed("is-sel", isSel).classed("is-prev", !!preview && name === preview);
+    lk.append("line").attr("class", "slope-hi").attr("stroke", c).style("stroke-width", isSel ? 3.2 : 2.4)
+      .attr("x1", xL).attr("y1", y(v.ratePeak)).attr("x2", xR).attr("y2", y(v.rateNow));
+    lk.append("circle").attr("class", "slope-dot").attr("fill", c).attr("r", 3.5).attr("cx", xL).attr("cy", y(v.ratePeak));
+    lk.append("circle").attr("class", "slope-dot").attr("fill", c).attr("r", 3.5).attr("cx", xR).attr("cy", y(v.rateNow));
+    const r = rPos.get(name), l = lPos.get(name);
+    if (Math.abs(r.y - r.ty) > 2) lk.append("line").attr("class", "leader").attr("x1", xR + 3).attr("y1", r.ty).attr("x2", xR + 9).attr("y2", r.y);
+    lk.append("text").attr("class", "slope-label halo").attr("fill", c).style("font-size", isSel ? "11.5px" : null)
+      .style("font-weight", isSel ? 700 : null).attr("x", xR + 12).attr("y", r.y).attr("dy", "0.32em").text(stateLabel(name, v));
+    lk.append("text").attr("class", "slope-label halo").attr("fill", c).attr("x", xL - 8).attr("y", l.y).attr("dy", "0.32em")
+      .attr("text-anchor", "end").text(v.ratePeak);
   });
 }
 
-// ---------------------------------------------------------------- Act 5: small multiples (rough)
+// ---------------------------------------------------------------- Act 5: small multiples
+const MINI = { W: 170, H: 78, m: { top: 8, right: 8, bottom: 6, left: 8 }, yMax: d3.max(ENTRIES, ([, v]) => v.ratePeak) };
+
+function drawMini(div, name, v) {
+  const { W, H, m, yMax } = MINI;
+  div.append("h4").text(name);
+  div.append("div").attr("class", "sub").html(`${v.pctChange === 0 ? "at its peak" : pctStr(v.pctChange)} &middot; peak ${P[v.peakIdx].slice(0, 4)}`);
+  const svg = div.append("svg").attr("viewBox", `0 0 ${W} ${H}`);
+  const x = d3.scaleLinear().domain([X_MIN, X_MAX]).range([m.left, W - m.right]);
+  const y = d3.scaleLinear().domain([0, yMax]).range([H - m.bottom, m.top]);
+  const line = d3.line().defined((d) => d.v != null).x((d) => x(d.x)).y((d) => y(d.v));
+  svg.append("path").datum(data.nationalRate.total.map((val, i) => ({ x: X[i], v: val }))).attr("class", "spark-us").attr("d", line);
+  svg.append("path").datum(data.rate.total[name].map((val, i) => ({ x: X[i], v: val }))).attr("class", "spark").attr("d", line);
+  svg.append("circle").attr("class", "spark-dot").attr("r", 2.6).attr("cx", x(X[v.peakIdx])).attr("cy", y(v.ratePeak));
+}
+
 function smallMultiples() {
-  const entries = Object.entries(data.statePeak);
-  const byDrop = [...entries].sort((a, b) => a[1].pctChange - b[1].pctChange);
-  const drops = byDrop.slice(0, 5);
-  const highs = byDrop.slice(-5).reverse(); // closest to peak first (incl. NM)
   const host = d3.select("#multiples");
-  const W = 170, H = 78, m = { top: 8, right: 8, bottom: 6, left: 8 };
-  const yMax = d3.max(entries, ([, v]) => v.ratePeak);
-
-  const draw = (name, v, cls) => {
-    const div = host.append("div").attr("class", `mini ${cls}`);
-    div.append("h4").text(name);
-    div.append("div").attr("class", "sub").html(`${pctStr(v.pctChange)} &middot; peak ${P[v.peakIdx].slice(0, 4)}`);
-    const svg = div.append("svg").attr("viewBox", `0 0 ${W} ${H}`);
-    const s = data.rate.total[name];
-    const x = d3.scaleLinear().domain([X_MIN, X_MAX]).range([m.left, W - m.right]);
-    const y = d3.scaleLinear().domain([0, yMax]).range([H - m.bottom, m.top]);
-    const line = d3.line().defined((d) => d.v != null).x((d) => x(d.x)).y((d) => y(d.v));
-    svg.append("path").datum(s.map((val, i) => ({ x: X[i], v: val }))).attr("class", "spark").attr("d", line);
-    svg.append("circle").attr("class", "spark-dot").attr("r", 2.6).attr("cx", x(X[v.peakIdx])).attr("cy", y(v.ratePeak));
-  };
-  drops.forEach(([name, v]) => draw(name, v, "mini-drop"));
-  highs.forEach(([name, v]) => draw(name, v, "mini-high"));
+  if (host.empty()) return;
+  host.classed("linked", true);
+  const row = (cls, rows) => rows.forEach(([name, v]) => {
+    const div = host.append("div").attr("class", `mini ${cls}`).datum([name, v]).call(link);
+    drawMini(div, name, v);
+  });
+  host.append("div").attr("class", "mini-row-label").text("Five largest drops from peak");
+  row("mini-drop", DROPS);
+  host.append("div").attr("class", "mini-row-label").text("Five closest to their peak");
+  row("mini-high", HOLDOUTS);
+  host.append("div").attr("class", "mini-row-label").text("Your state");
+  host.append("div").attr("class", "mini mini-pick");
+  host.append("div").attr("class", "mini-note");
 }
 
-// ---------------------------------------------------------------- Act 6: peak timing (rough)
+function updateYourState() {
+  const pick = d3.select("#multiples .mini-pick");
+  if (pick.empty()) return;
+  pick.selectAll("*").remove();
+  const v = data.statePeak[selected];
+  drawMini(pick, selected, v);
+  const rank = RANK.get(selected), n = `<b>${selected}</b>`, tot = ENTRIES.length;
+  let html;
+  if (DROPS.some(([k]) => k === selected)) html = `${n} is one of the five largest drops, rank ${rank} of ${tot}.`;
+  else if (HOLDOUTS.some(([k]) => k === selected)) html = `${n} is one of the five states closest to their peak.`;
+  else html = `${n} ranks ${rank} of ${tot} by size of drop, ` +
+    `${v.pctChange === 0 ? "still at its peak" : `down ${Math.abs(rnd(v.pctChange))}% from its ${P[v.peakIdx].slice(0, 4)} peak`}. ` +
+    `The five largest drops are all down at least ${Math.abs(rnd(DROPS[4][1].pctChange))}%. ` +
+    `The five closest to peak are all within ${Math.abs(rnd(HOLDOUTS[4][1].pctChange))}%.`;
+  d3.select("#multiples .mini-note").html(html + " The dashed line is the U.S. rate.");
+}
+
+// ---------------------------------------------------------------- Act 6: peak timing
+const timing = {};
+
 function peakTiming() {
-  const entries = Object.entries(data.statePeak);
-  const W = 900, H = 360, m = { top: 20, right: 30, bottom: 40, left: 54 };
+  const W = 900, H = 360, m = { top: 40, right: 30, bottom: 40, left: 54 };
   const svg = d3.select("#chart-timing");
+  if (svg.empty()) return;
+  svg.classed("linked", true);
   const x = d3.scaleLinear().domain([2016.5, X_MAX]).range([m.left, W - m.right]);
-  const y = d3.scaleLinear().domain([0, d3.max(entries, ([, v]) => v.ratePeak) * 1.05]).nice().range([H - m.bottom, m.top]);
+  const y = d3.scaleLinear().domain([0, d3.max(ENTRIES, ([, v]) => v.ratePeak) * 1.05]).nice().range([H - m.bottom, m.top]);
+  Object.assign(timing, { x, y, W, H, m });
   svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.bottom})`).call(d3.axisBottom(x).tickValues(d3.range(2017, 2027)).tickFormat(d3.format("d")));
   svg.append("g").attr("class", "axis").attr("transform", `translate(${m.left},0)`).call(d3.axisLeft(y).ticks(6));
   svg.append("text").attr("class", "axis-label").attr("transform", `translate(14,${(m.top + H - m.bottom) / 2}) rotate(-90)`).attr("text-anchor", "middle").text("death rate per 100k at peak");
   svg.append("text").attr("class", "axis-label").attr("x", (m.left + W - m.right) / 2).attr("y", H - 4).attr("text-anchor", "middle").text("month the state peaked");
 
-  svg.append("g").selectAll("circle").data(entries).join("circle")
+  svg.append("g").attr("class", "timing-dots").selectAll("circle").data(ENTRIES).join("circle")
+    .attr("class", "timing-dot")
     .attr("cx", ([, v]) => x(xOf(v.peakIdx)))
     .attr("cy", ([, v]) => y(v.ratePeak))
     .attr("r", 4.5)
     .attr("fill", ([, v]) => (v.pctChange === 0 ? ORANGE : shade(v.pctChange)))
-    .attr("stroke", "#fff").attr("stroke-width", 0.8)
+    .call(link)
     .on("mousemove", (event, [name, v]) => showTip(event, `<strong>${name}</strong><br>peaked ${yearEnding(v.peakIdx)}<br><span class="tt-sub">${v.ratePeak} per 100k, ${pctStr(v.pctChange)} since</span>`))
     .on("mouseleave", hideTip);
 
-  // label a few anchors
-  const labels = { "Pennsylvania": [6, -8], "West Virginia": [8, -2], "New Mexico": [-8, -8], "Ohio": [6, 10] };
-  entries.filter(([n]) => labels[n]).forEach(([name, v]) => {
-    const [dx, dy] = labels[name];
-    svg.append("text").attr("class", "slope-label").attr("fill", INK)
-      .attr("x", x(xOf(v.peakIdx)) + dx).attr("y", y(v.ratePeak) + dy)
-      .attr("text-anchor", dx < 0 ? "end" : "start").text(name);
-  });
+  svg.append("g").attr("class", "timing-labels");
+}
+
+function drawTimingLabels() {
+  const g = d3.select("#chart-timing .timing-labels");
+  if (g.empty()) return;
+  g.selectAll("*").remove();
+  const { x, y, W } = timing;
+  const anchors = new Map(); // name -> { text, dy }
+  const add = (name, text, dy) => { if (name && !anchors.has(name)) anchors.set(name, { text, dy }); };
+  add(selected, selected);
+  if (preview && preview !== selected) add(preview, preview);
+  for (const [name, { text, dy }] of anchors) {
+    const v = data.statePeak[name];
+    const cx = x(xOf(v.peakIdx)), cy = y(v.ratePeak);
+    const end = cx > W - 170;
+    g.append("text").attr("class", "slope-label halo").attr("fill", INK)
+      .style("font-weight", name === selected ? 700 : null)
+      .attr("text-anchor", end ? "end" : "start")
+      .attr("x", cx + (end ? -8 : 8)).attr("y", cy + (dy ?? -8)).text(text);
+  }
 }
 
 // ---------------------------------------------------------------- go

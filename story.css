@@ -30,9 +30,7 @@ a { color: var(--blue); }
 .page-head h1 { font-size: 2.15rem; line-height: 1.1; margin: 0 0 0.25em; max-width: 20ch; }
 .page-head .lede { font-size: 1.05rem; color: #333; max-width: 68ch; margin: 0.4em 0 0.6em; }
 .byline { font-size: 0.85rem; color: var(--muted); margin: 0; }
-.prototype-tag { display: inline-block; background: #fff3cd; border: 1px solid #e0c38a;
-  color: #7a5c00; font-size: 0.72rem; font-weight: 600; padding: 0.15em 0.6em;
-  border-radius: 1em; margin-left: 0.4em; vertical-align: middle; }
+.why { max-width: 68ch; font-size: 0.95rem; color: #333; border-left: 3px solid var(--blue); padding-left: 0.8em; margin: 0.2em 0 0.8em; }
 
 /* ---- acts ---- */
 .act { padding: 2.4em 0 0.6em; border-top: 1px solid var(--rule); margin-top: 2em; }
@@ -40,19 +38,18 @@ a { color: var(--blue); }
 .act-num { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; color: var(--faint); }
 .act h2 { font-size: 1.45rem; line-height: 1.15; margin: 0.1em 0 0.3em; max-width: 26ch; }
 .act .say { color: #333; max-width: 66ch; margin: 0 0 1em; }
+.takeaway { border-top: 2px solid var(--ink); }
+.takeaway h3 { font-size: 1.02rem; margin: 1.2em 0 0.2em; }
+.sel-readout { font-size: 0.88rem; color: #333; margin: 0.3em 0 0; max-width: 70ch; min-height: 1.5em; }
 
-/* annotation callout - author placeholder for Moose's annotation text */
+/* callout */
 .note { border-left: 3px solid var(--blue); background: var(--panel);
   padding: 0.6em 0.9em; margin: 0.8em 0; font-size: 0.92rem; color: #333; max-width: 64ch; }
-.note .who { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em;
-  color: var(--muted); display: block; margin-bottom: 0.2em; }
-.todo { border-left-color: var(--orange); }
 
 /* ---- charts ---- */
 figure { margin: 0.4em 0 0.6em; }
 figure svg { width: 100%; height: auto; display: block; }
 figcaption { font-size: 0.82rem; color: var(--muted); margin-top: 0.35em; max-width: 70ch; }
-.chart-rough { font-size: 0.72rem; color: var(--orange); font-weight: 600; }
 
 .axis text { font-size: 10px; fill: var(--muted); }
 .axis .domain, .axis line { stroke: #ccc; }
@@ -78,26 +75,42 @@ figcaption { font-size: 0.82rem; color: var(--muted); margin-top: 0.35em; max-wi
 .geo .focus-col { flex: 1 1 360px; }
 #map { width: 100%; height: auto; }
 .state { stroke: #fff; stroke-width: 0.5; cursor: pointer; transition: opacity 120ms; }
-#map:has(.state:hover) .state:not(:hover) { opacity: 0.55; }
-.state.selected { stroke: var(--ink); stroke-width: 2; }
-.state.nm-outline { stroke: var(--orange); stroke-width: 2.2; }
+#map:has(.state:hover) .state:not(:hover):not(.is-sel) { opacity: 0.55; }
+.sel-outline { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; pointer-events: none; }
 .borders { fill: none; stroke: #fff; stroke-width: 0.7; pointer-events: none; }
 
 .controls { margin: 0.2em 0 0.6em; font-size: 0.9rem; }
 .controls label { font-weight: 600; display: inline-flex; align-items: center; gap: 0.5em; }
 .controls select { font: inherit; padding: 0.25em; }
 .focus-readout { font-size: 0.86rem; color: #333; margin: 0.4em 0 0; min-height: 2.6em; }
-.focus-readout b { color: var(--blue); }
+.focus-readout b { color: var(--ink); }
 
-.state-line { fill: none; stroke: var(--blue); stroke-width: 2.5; }
+.state-line { fill: none; stroke: var(--ink); stroke-width: 2.5; }
 .nat-line { fill: none; stroke: var(--faint); stroke-width: 1.5; stroke-dasharray: 4 3; }
-.peak-mark { fill: var(--orange); stroke: #fff; stroke-width: 1.2; }
+.peak-mark { fill: var(--ink); stroke: #fff; stroke-width: 1.2; }
 
 /* slope + small multiples + timing */
 .slope-bg { fill: none; stroke: #d9d9d9; stroke-width: 1; }
-.slope-hi { fill: none; stroke-width: 2.4; }
+.slope-hi { fill: none; }
 .slope-dot { stroke: #fff; stroke-width: 1; }
-.slope-label { font-size: 10px; font-weight: 600; }
+.slope-label { font-size: 11px; font-weight: 600; }
+.chart-note, .slope-label, .leader, .slope-fg, .timing-labels, .spread-labels { pointer-events: none; }
+.chart-note { font-size: 11px; fill: #333; }
+.halo { paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+.leader { stroke: #999; stroke-width: 0.8; }
+.ref-line { stroke: #888; stroke-width: 1; stroke-dasharray: 2 3; }
+.slope-us { stroke: var(--ink); stroke-width: 1.4; stroke-dasharray: 5 4; fill: none; }
+.slope-hit { stroke: transparent; stroke-width: 8; pointer-events: stroke; cursor: pointer; }
+.timing-dot, .spread-dot { stroke: #fff; stroke-width: 0.8; }
+.timing-dot.is-prev, .spread-dot.is-prev { stroke: var(--ink); stroke-width: 1.4; }
+.timing-dot.is-sel, .spread-dot.is-sel { stroke: var(--ink); stroke-width: 2.4; }
+
+/* linked selection / hover preview */
+.linked .lk { cursor: pointer; transition: opacity 120ms; }
+.linked.previewing .lk:not(.is-sel):not(.is-prev) { opacity: 0.25; }
+
+.shade-legend { margin: 0.3em 0; font-size: 0.72rem; color: var(--muted); }
+.shade-legend svg { width: 260px; height: auto; display: block; }
 
 .multiples { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.7em 0.9em; }
 .mini h4 { font-size: 0.8rem; margin: 0 0 0.1em; }
@@ -107,6 +120,13 @@ figcaption { font-size: 0.82rem; color: var(--muted); margin-top: 0.35em; max-wi
 .mini-drop .spark { stroke: var(--blue); }
 .mini-high .spark { stroke: var(--orange); }
 .mini .spark-dot { fill: var(--ink); }
+.mini-row-label { grid-column: 1 / -1; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-top: 0.4em; }
+.mini.is-prev svg { border-color: #555; }
+.mini.is-sel svg, .mini-pick svg { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.mini-pick .spark { stroke: var(--ink); }
+.spark-us { fill: none; stroke: var(--faint); stroke-width: 1; stroke-dasharray: 3 2; }
+.mini-note { grid-column: 2 / -1; align-self: center; font-size: 0.88rem; color: #333; max-width: 52ch; }
+@media (max-width: 640px) { .multiples { grid-template-columns: repeat(2, 1fr); } .mini-note { grid-column: 1 / -1; } }
 
 .legend-row { display: flex; flex-wrap: wrap; gap: 1em; font-size: 0.78rem; color: var(--muted); margin: 0.3em 0; }
 .swatch { display: inline-block; width: 0.9em; height: 0.9em; border-radius: 2px; vertical-align: -1px; margin-right: 0.3em; }
@@ -118,9 +138,12 @@ figcaption { font-size: 0.82rem; color: var(--muted); margin-top: 0.35em; max-wi
 .tooltip .tt-sub { color: var(--muted); font-size: 0.78rem; }
 
 /* writeup */
-.writeup { border-top: 2px solid var(--ink); margin-top: 3em; padding-top: 1.2em; max-width: 74ch; }
-.writeup h2 { font-size: 1.4rem; margin: 0 0 0.2em; }
-.writeup h3 { font-size: 1.02rem; margin: 1.1em 0 0.2em; }
+/* write-up: collapsed and secondary, below the takeaway */
+.writeup { margin-top: 3em; padding-top: 0.8em; border-top: 1px solid var(--rule);
+  max-width: 74ch; font-size: 0.88rem; color: var(--muted); }
+.writeup summary { cursor: pointer; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+.writeup summary:hover { color: var(--ink); }
+.writeup h3 { font-size: 0.95rem; margin: 1em 0 0.2em; color: #333; }
 .writeup p { margin: 0.4em 0; }
 .data-note { color: var(--muted); font-size: 0.84rem; max-width: 80ch; }
 footer { margin-top: 2.5em; font-size: 0.82rem; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 1em; }
