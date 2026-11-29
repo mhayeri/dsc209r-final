@@ -135,6 +135,26 @@
         <p class="sel-readout" id="timing-readout"></p>
       </section>
 
+      <section class="act takeaway" id="takeaway">
+        <p class="act-num">The takeaway</p>
+        <h2>One national number, 51 different paths</h2>
+        <p class="say">
+          U.S. overdose deaths are down <span data-fact="natPct">41%</span> from their peak. That number is correct, but it describes few states. <span data-fact="nBeyondNat">31</span> of <span data-fact="nStates">51</span> fell further than that, and <span data-fact="maxDropState">Oregon</span> fell <span data-fact="maxDropPct">67%</span>. <span data-fact="nNear">3</span> states (<span data-fact="nearNames">Arizona, Colorado and New Mexico</span>) are within 10% of their peak. <span data-fact="holdout">New Mexico</span>'s rate is <span data-fact="holdoutYearPct">29%</span> higher than it was a year ago.
+        </p>
+        <figure>
+          <svg id="chart-spread" viewBox="0 0 900 190" aria-label="Each state's change from its own peak, with the U.S. figure marked"></svg>
+          <figcaption>One dot per state, placed by its change from its own peak, stacked to avoid overlap. The dashed line is the U.S. figure. Black outline: your state.</figcaption>
+        </figure>
+        <p class="sel-readout" id="spread-readout"></p>
+        <p class="say">
+          A large drop is also not the same as a low rate. <span data-fact="highStill">District of Columbia and West Virginia</span> cut their rates by more than half and are still above the rate the whole country had at its peak (<span data-fact="natPeakRate">33.6</span> per 100,000). <span data-fact="nAboveNatNow">19</span> states are above the U.S. rate today. The national decline is real. It is not finished everywhere.
+        </p>
+        <h3>Why these charts show it</h3>
+        <p class="say">
+          A single national line adds every state together, so a late rise in one place is hidden by an early fall in another. These charts keep the states apart and measure each one against its own peak, so the spread shows at a glance. Timing is part of the story: the <span data-fact="nEarly">36</span> states that peaked with or before the country are down a median of <span data-fact="medEarly">50%</span>, and the <span data-fact="nLate">15</span> that peaked later are down <span data-fact="medLate">30%</span>. It is not the whole story. <span data-fact="maxDropState">Oregon</span> peaked in <span data-fact="maxDropYear">2024</span> and fell the most, while <span data-fact="earlyHoldout">Colorado</span> peaked in <span data-fact="earlyHoldoutYear">2022</span> and is still within <span data-fact="earlyHoldoutPct">6%</span> of its peak. Following one state through every chart lets you check the pattern against a place you know.
+        </p>
+      </section>
+
       <div id="tooltip" class="tooltip" hidden></div>
 
       <!-- Prototype write-up, kept for the record; collapsed so the story ends on the takeaway -->
