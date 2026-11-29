@@ -282,7 +282,7 @@ function highlight() {
     .attr("r", (d) => nm(d) === selected ? 7 : nm(d) === preview ? 6 : 4.5);
   d3.selectAll("#chart-spread .spread-dot")
     .attr("r", (d) => nm(d) === selected ? 7 : nm(d) === preview ? 6.5 : 5.5);
-  drawSlopeFg(); drawTimingLabels();
+  drawSlopeFg(); drawTimingLabels(); drawSpreadLabels();
 }
 
 function updateReadouts() {
@@ -507,7 +507,118 @@ function drawTimingLabels() {
   }
 }
 
+// ---------------------------------------------------------------- Takeaway: change-from-peak dot strip
+const spread = { pts: [] };
+
+function spreadChart() {
+  const svg = d3.select("#chart-spread");
+  if (svg.empty()) return;
+  const W = 900, H = 190, m = { top: 46, right: 40, bottom: 40, left: 40 }, r = 5.5;
+  svg.classed("linked", true);
+  const x = d3.scaleLinear().domain([-72, 3]).range([m.left, W - m.right]);
+  Object.assign(spread, { x, W, H, m, r });
+
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.bottom})`)
+    .call(d3.axisBottom(x).tickValues(d3.range(-70, 1, 10)).tickFormat(pctStr));
+  svg.append("text").attr("class", "axis-label").attr("x", (m.left + W - m.right) / 2).attr("y", H - 6).attr("text-anchor", "middle")
+    .text("change from the state's own peak");
+
+  // dodge: lowest level with no dot within 2r+1 px in x
+  const levels = [];
+  spread.pts = BY_DROP.map(([name, v]) => {
+    const cx = x(v.pctChange);
+    let k = 0;
+    while ((levels[k] ??= []).some((px) => Math.abs(px - cx) < 2 * r + 1)) k++;
+    levels[k].push(cx);
+    return { name, v, cx, cy: (H - m.bottom - r - 2) - k * (2 * r + 1) };
+  });
+
+  const xN = x(NAT.pctChange);
+  svg.append("line").attr("class", "slope-us").attr("x1", xN).attr("x2", xN).attr("y1", 32).attr("y2", H - m.bottom);
+  svg.append("text").attr("class", "chart-note halo").style("font-weight", 700).attr("x", xN).attr("y", 26)
+    .attr("text-anchor", "middle").text(`U.S. ${pctStr(NAT.pctChange)}`);
+
+  svg.append("g").attr("class", "spread-dots").selectAll("circle").data(spread.pts).join("circle")
+    .attr("class", "spread-dot")
+    .attr("cx", (d) => d.cx).attr("cy", (d) => d.cy).attr("r", r)
+    .attr("fill", (d) => (d.v.pctChange === 0 ? ORANGE : shade(d.v.pctChange)))
+    .datum((d) => [d.name, d.v])
+    .call(link)
+    .on("mousemove", (event, [name, v]) => showTip(event, stateTip(name, v)))
+    .on("mouseleave", hideTip);
+
+  svg.append("g").attr("class", "spread-labels");
+}
+
+function drawSpreadLabels() {
+  const g = d3.select("#chart-spread .spread-labels");
+  if (g.empty()) return;
+  g.selectAll("*").remove();
+  const { x, W, m } = spread;
+  const lanes = new Map(); // name -> label y, highest-priority lane wins
+  const place = (name, yy) => { if (name && !lanes.has(name)) lanes.set(name, yy); };
+  place(BY_DROP[0][0], 74); place(BY_DROP.at(-1)[0], 74);
+  place(selected, 58);
+  place(preview, 44);
+  for (const [name, ly] of lanes) {
+    const p = spread.pts.find((q) => q.name === name);
+    const rad = name === selected ? 7 : name === preview ? 6.5 : 5.5;
+    const lx = Math.max(m.left + 70, Math.min(W - m.right - 70, p.cx));
+    g.append("line").attr("class", "leader").attr("x1", p.cx).attr("y1", ly + 3).attr("x2", p.cx).attr("y2", p.cy - rad - 1);
+    g.append("text").attr("class", "slope-label halo").attr("fill", INK).style("font-weight", name === selected ? 700 : null)
+      .attr("text-anchor", "middle").attr("x", lx).attr("y", ly).text(stateLabel(name, p.v));
+  }
+}
+
+// ---------------------------------------------------------------- prose numbers from data.json
+function fillFacts() {
+  const pctOf = (v) => Math.abs(rnd(v)) + "%";
+  const k = (v) => fmtInt(Math.round(v / 1000) * 1000);
+  const yr = (i) => P[i].slice(0, 4);
+  const early = ENTRIES.filter(([, v]) => v.peakIdx <= NAT.peakIdx), late = ENTRIES.filter(([, v]) => v.peakIdx > NAT.peakIdx);
+  const first = d3.least(ENTRIES, ([, v]) => v.peakIdx), lastPk = d3.greatest(ENTRIES, ([, v]) => v.peakIdx);
+  const holdout = BY_DROP.at(-1)[0], maxDrop = BY_DROP[0];
+  const hr = data.rate.total[holdout];
+  const lowIdx = d3.range(NAT.peakIdx).reverse().find((i) => data.national.total[i] <= NAT.now);
+  const near = ENTRIES.filter(([, v]) => v.pctChange > -10).map(([n]) => n).sort();
+  const earlyHold = d3.greatest(early, ([, v]) => v.pctChange);
+  const np = data.nationalPeak;
+  const FACTS = {
+    natPct: pctOf(NAT.pctChange),
+    natPeakK: k(NAT.peak), natNowK: k(NAT.now),
+    natMonths: String(LAST - NAT.peakIdx),
+    natPeakLabel: monthYear(NAT.peakIdx),
+    natLowSince: lowIdx == null ? "" : monthYear(lowIdx),
+    natPeakRate: String(NAT.ratePeak),
+    latestLabel: monthYear(LAST),
+    nStates: String(ENTRIES.length),
+    nBeyondNat: String(ENTRIES.filter(([, v]) => v.pctChange < NAT.pctChange).length),
+    nNear: String(near.length), nearNames: joinNames(near),
+    maxDropState: maxDrop[0], maxDropPct: pctOf(maxDrop[1].pctChange), maxDropYear: yr(maxDrop[1].peakIdx),
+    holdout,
+    holdoutYearPct: pctOf((hr.at(-1) / hr.at(-13) - 1) * 100),
+    highStill: joinNames(HIGH_STILL),
+    nAboveNatNow: String(ENTRIES.filter(([, v]) => v.rateNow > NAT.rateNow).length),
+    firstPeakState: first[0], firstPeakYear: yr(first[1].peakIdx),
+    peakSpanYears: String(Math.round((lastPk[1].peakIdx - first[1].peakIdx) / 12)),
+    nEarly: String(early.length), nLate: String(late.length),
+    medEarly: pctOf(d3.median(early, ([, v]) => v.pctChange)), medLate: pctOf(d3.median(late, ([, v]) => v.pctChange)),
+    earlyHoldout: earlyHold[0], earlyHoldoutPct: pctOf(earlyHold[1].pctChange), earlyHoldoutYear: yr(earlyHold[1].peakIdx),
+    nWithin6: String(ENTRIES.filter(([, v]) => Math.abs(v.peakIdx - NAT.peakIdx) <= 6).length),
+    synPct: pctOf(np.synthetic.pctChange), synPeakYear: yr(np.synthetic.peakIdx),
+    heroinPct: pctOf(np.heroin.pctChange), heroinPeakYear: yr(np.heroin.peakIdx),
+    cocainePct: pctOf(np.cocaine.pctChange), psychostimPct: pctOf(np.psychostim.pctChange),
+  };
+  d3.selectAll("[data-fact]").each(function () {
+    const key = this.dataset.fact;
+    if (key in FACTS) this.textContent = FACTS[key];
+    else console.warn("unknown fact", key);
+  });
+  return FACTS;
+}
+
 // ---------------------------------------------------------------- go
+fillFacts();
 nationalTrend();
 drugsIndexed();
 renderMap();
@@ -516,4 +627,5 @@ statePicker();
 slopeChart();
 smallMultiples();
 peakTiming();
+spreadChart();
 selectState(selected);
