@@ -11,11 +11,10 @@
       <p class="kicker">DSC 209R Final Project</p>
       <h1>After the Peak</h1>
       <p class="lede">
-        U.S. overdose deaths fell about 41% from their mid-2023 peak - the
-        sharpest decline in the data. But the drop is uneven: some states are
-        down two-thirds from their peak, while New Mexico has not peaked yet.
-        This page traces where deaths fell, how fast, by which drug, and who
-        got left out.
+        U.S. overdose deaths rose for years, then fell <span data-fact="natPct">41%</span> from their mid-2023 peak, the sharpest decline in the data. But the drop is uneven. <span data-fact="maxDropState">Oregon</span> is down <span data-fact="maxDropPct">67%</span> from its own peak, and <span data-fact="holdout">New Mexico</span> has not peaked yet. So this page measures every state against its own peak, and lets you follow yours.
+      </p>
+      <p class="why">
+        <strong>Why not one national number?</strong> The <span data-fact="natPct">41%</span> figure adds <span data-fact="nStates">51</span> places together, so a rise in one hides behind a fall in another. Measuring each state against its own peak shows who fell, who did not, and when each one turned.
       </p>
       <p class="byline">
         Datapulse &middot; Derek Pham and Mustafa Hayeri &middot; Data: CDC NCHS,
@@ -29,11 +28,7 @@
         <p class="act-num">01 / The national turn</p>
         <h2>The country passed its peak in mid-2023</h2>
         <p class="say">
-          Each point is the number of overdose deaths in the 12 months ending
-          that month, so seasonal noise is already smoothed out. The total
-          climbed for years, peaked at about 111,000 in the year ending June
-          2023, then fell over the next 35 months to about 65,000 - roughly
-          where it stood in early 2020.
+          Each point is the number of overdose deaths in the 12 months ending that month, so seasonal swings are already smoothed out. The total climbed for years and peaked at about <span data-fact="natPeakK">111,000</span> in the year ending <span data-fact="natPeakLabel">June 2023</span>. Over the next <span data-fact="natMonths">35</span> months it fell to about <span data-fact="natNowK">65,000</span>, the lowest 12-month total since the year ending <span data-fact="natLowSince">December 2016</span>.
         </p>
         <figure>
           <svg id="chart-national" viewBox="0 0 900 420" aria-label="U.S. 12-month overdose deaths, 2015-2026"></svg>
@@ -54,11 +49,7 @@
         <p class="act-num">02 / Which drugs came down</p>
         <h2>Fentanyl drove the drop; heroin was already gone</h2>
         <p class="say">
-          Each drug is drawn as a percent of its own peak (peak = 100), so drugs
-          of very different sizes share one scale. Synthetic opioids (fentanyl)
-          are down about 56% from their 2023 peak; heroin is down about 90% since
-          2017. A single death can involve more than one drug and is counted
-          under each, so the lines cannot be added together.
+          The national total is a sum of different drugs, and they did not move together. Each drug is drawn as a percent of its own peak (peak = 100), so drugs of very different sizes share one scale. Synthetic opioids, mostly fentanyl, are down <span data-fact="synPct">56%</span> from their <span data-fact="synPeakYear">2023</span> peak. Heroin peaked in <span data-fact="heroinPeakYear">2017</span> and is down <span data-fact="heroinPct">90%</span>. But cocaine and psychostimulants fell less than the total, by <span data-fact="cocainePct">38%</span> and <span data-fact="psychostimPct">35%</span>. A death that involves more than one drug is counted under each, so the lines cannot be added together.
         </p>
         <div class="legend-row" id="drug-legend"></div>
         <figure>
@@ -72,18 +63,15 @@
         <p class="act-num">03 / Follow your own state</p>
         <h2>The decline did not reach everywhere</h2>
         <p class="say">
-          The map shades each state by how far its 12-month total has fallen from
-          its own peak. 31 of the 50 states and D.C. fell further than the country
-          as a whole; New Mexico (outlined) is the one state still at its peak.
-          Click a state - or pick one below - to trace its death rate per 100,000
-          against the national rate.
+          The same split shows up by place. The map shades each state by how far its 12-month total has fallen from its own peak. <span data-fact="nBeyondNat">31</span> of the 50 states and D.C. fell further than the country as a whole. <span data-fact="holdout">New Mexico</span>, shown in orange, is still at its peak. Click a state, or pick one below, to trace its death rate per 100,000 against the national rate. Your state stays marked in every chart that follows.
         </p>
         <div class="geo">
           <div class="map-col">
             <figure>
               <svg id="map" viewBox="0 0 975 610" aria-label="U.S. map shaded by change from each state's peak"></svg>
+              <div class="shade-legend"></div>
+              <figcaption>Darker blue means a larger drop from that state's own peak. Orange: still at its peak. The black outline is the state you picked.</figcaption>
             </figure>
-            <figcaption>Darker blue = a larger drop from that state's own peak. Gray = no comparable value.</figcaption>
           </div>
           <div class="focus-col">
             <div class="controls">
@@ -108,47 +96,43 @@
           population. New York includes New York City.</p>
       </section>
 
-      <!-- Act 4: slope chart (Derek, rough) -->
+      <!-- Act 4: slope chart (Derek) -->
       <section class="act" id="act-slope">
         <p class="act-num">04 / How far each state fell</p>
         <h2>Death rates at the peak vs. now</h2>
         <p class="say">
-          Each line connects a state's death rate per 100,000 at its own peak to
-          its rate now. Most slope down steeply; a few stay flat or tick up. West
-          Virginia had the highest peak rate in the country (87 per 100k) and has
-          roughly halved it; New Mexico is the lone line still at its top.
+          A percent drop does not say where a state ended up. Each line connects a state's death rate per 100,000 at its own peak to its rate now. The dashed line does the same for the U.S. Most lines fall steeply, but a steep fall is not a low rate: <span data-fact="highStill">District of Columbia and West Virginia</span> fell by more than half and are still above the rate the U.S. had at its peak. <span data-fact="holdout">New Mexico</span>'s line is flat because its peak is now.
         </p>
         <figure>
           <svg id="chart-slope" viewBox="0 0 900 460" aria-label="Slope chart of each state's rate at peak vs now"></svg>
-          <figcaption>Deaths per 100,000, each state's peak month vs. the year ending May 2026. Highlighted: five largest drops and the one state at its peak.</figcaption>
+          <figcaption>Deaths per 100,000 at each state's peak and in the year ending <span data-fact="latestLabel">May 2026</span>. Blue: the five largest drops. Orange: still at its peak. Black: your state. Hover a line to preview a state. Click to select it.</figcaption>
         </figure>
+        <p class="sel-readout" id="slope-readout"></p>
       </section>
 
-      <!-- Act 5: small multiples (Derek, rough) -->
+      <!-- Act 5: small multiples (Derek) -->
       <section class="act" id="act-multiples">
         <p class="act-num">05 / The biggest drops, and the holdouts</p>
         <h2>Five states that fell the most, five that barely moved</h2>
         <p class="say">
-          Each spark is one state's death rate over time, with its peak marked.
-          The top row is the five largest declines from peak; the bottom row is
-          the five states closest to their peak today.
+          The two ends of that chart look nothing alike over time. Each panel is one state's death rate since 2015, all on the same scale, with the peak marked and the U.S. rate dashed behind it. The first row is the five largest declines from peak. The second row is the five states closest to their peak today. The last panel is the state you picked.
         </p>
         <div class="multiples" id="multiples"></div>
       </section>
 
-      <!-- Act 6: peak timing (Derek, rough) -->
+      <!-- Act 6: peak timing (Derek) -->
       <section class="act" id="act-timing">
         <p class="act-num">06 / The peaks were years apart</p>
         <h2>Every state peaked on its own clock</h2>
         <p class="say">
-          One dot per state, placed at the month it peaked and its peak rate per
-          100,000. The peaks spread from 2017 to 2026, so a single "post-peak"
-          story hides very different timelines.
+          Why is the drop so uneven? Part of the answer is timing. Each dot is one state, placed at the month it peaked and its rate at that peak. The peaks are spread over about <span data-fact="peakSpanYears">9</span> years, from <span data-fact="firstPeakState">Pennsylvania</span> in <span data-fact="firstPeakYear">2017</span> to <span data-fact="holdout">New Mexico</span> now. So a state that peaked late has had less time to fall, and only <span data-fact="nWithin6">20</span> of <span data-fact="nStates">51</span> peaked within six months of the national peak.
         </p>
         <figure>
           <svg id="chart-timing" viewBox="0 0 900 360" aria-label="Each state's peak month and peak rate"></svg>
-          <figcaption>Each state's peak month (x) and death rate per 100,000 at that peak (y).</figcaption>
+          <div class="shade-legend"></div>
+          <figcaption>Each state's peak month (x) and death rate per 100,000 at that peak (y). Color shows the change since that peak. The dashed line is the U.S. peak.</figcaption>
         </figure>
+        <p class="sel-readout" id="timing-readout"></p>
       </section>
 
       <div id="tooltip" class="tooltip" hidden></div>
