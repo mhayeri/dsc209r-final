@@ -63,6 +63,9 @@ const stateLabel = (name, v) => v.pctChange === 0 ? `${name}, at its peak` : `${
 const stateTip = (name, v) => `<strong>${name}</strong><br>${v.ratePeak} per 100k at peak, ${v.rateNow} now<br>` +
   `<span class="tt-sub">${v.pctChange === 0 ? "at its peak" : pctStr(v.pctChange) + " from peak"}, peaked ${yearEnding(v.peakIdx)}</span>`;
 
+const HIGH_STILL = BY_DROP.filter(([, v]) => v.pctChange <= -50 && v.rateNow > NAT.ratePeak).map(([n]) => n).sort();
+const N_EARLY = ENTRIES.filter(([, v]) => v.peakIdx <= NAT.peakIdx).length, N_LATE = ENTRIES.length - N_EARLY;
+
 let selected = "California", preview = null;
 function link(sel) {
   return sel.classed("lk", true)
@@ -113,12 +116,12 @@ function nationalTrend() {
 function drugsIndexed() {
   const spec = [
     ["total", "All overdose deaths", INK],
-    ["synthetic", "Synthetic opioids (fentanyl)", ORANGE],
-    ["heroin", "Heroin", BLUE],
+    ["synthetic", "Synthetic opioids (fentanyl)", "#e69f00"],
+    ["heroin", "Heroin", "#56b4e9"],
     ["cocaine", "Cocaine", "#009e73"],
     ["psychostim", "Psychostimulants", "#cc79a7"],
   ];
-  const W = 900, H = 420, m = { top: 20, right: 210, bottom: 40, left: 54 };
+  const W = 900, H = 420, m = { top: 52, right: 210, bottom: 40, left: 54 };
   const svg = d3.select("#chart-drugs");
   const x = d3.scaleLinear().domain([X_MIN, X_MAX]).range([m.left, W - m.right]);
   const y = d3.scaleLinear().domain([0, 105]).range([H - m.bottom, m.top]);
@@ -147,6 +150,20 @@ function drugsIndexed() {
     svg.append("text").attr("class", "drug-label").attr("x", lx + 13).attr("y", y(yEnd[i])).attr("dy", "0.32em").attr("fill", c)
       .text(`${name} ${pctStr(data.nationalPeak[k].pctChange)}`);
   });
+
+  // peak callouts for the two drugs that peaked at different times
+  const her = data.nationalPeak.heroin, syn = data.nationalPeak.synthetic;
+  const callout = (key, c, textY, anchor, text) => {
+    const pk = data.nationalPeak[key], cx = x(X[pk.peakIdx]);
+    svg.append("line").attr("class", "leader").attr("x1", cx).attr("x2", cx).attr("y1", textY + 3).attr("y2", y(100) - 5);
+    svg.append("circle").attr("r", 3.5).attr("fill", c).attr("cx", cx).attr("cy", y(100));
+    svg.append("text").attr("class", "chart-note halo").style("font-weight", 600).style("fill", c)
+      .attr("x", cx).attr("y", textY).attr("text-anchor", anchor).text(text);
+  };
+  callout("heroin", "#56b4e9", 16, "start",
+    `Heroin peaked in ${P[her.peakIdx].slice(0, 4)}, ${Math.round((syn.peakIdx - her.peakIdx) / 12)} years before fentanyl`);
+  callout("synthetic", "#e69f00", 34, "end",
+    syn.peakIdx === NAT.peakIdx ? `Fentanyl and the total peaked together, ${monthYear(syn.peakIdx)}` : `Fentanyl peaked ${monthYear(syn.peakIdx)}`);
 
   const legend = d3.select("#drug-legend");
   spec.forEach(([, name, c]) => {
@@ -181,6 +198,22 @@ function renderMap() {
     .on("click.link", (e, f) => selectState(nm(f)));
   svg.append("path").datum(borders).attr("class", "borders").attr("d", geoPath);
   svg.append("path").attr("class", "sel-outline");
+}
+
+function shadeLegends() {
+  d3.selectAll(".shade-legend").each(function (_, i) {
+    const box = d3.select(this);
+    if (!box.select("svg").empty()) return;
+    box.append("div").attr("class", "axis-label").text("Change from the state's own peak");
+    const svg = box.append("svg").attr("viewBox", "0 0 260 34");
+    const grad = svg.append("defs").append("linearGradient").attr("id", `shade-grad-${i}`);
+    d3.range(8).forEach((k) => grad.append("stop").attr("offset", `${(k / 7) * 100}%`).attr("stop-color", shade(-70 + (70 * k) / 7)));
+    svg.append("rect").attr("x", 0).attr("y", 4).attr("width", 150).attr("height", 10).attr("fill", `url(#shade-grad-${i})`);
+    [[0, "start", `${MINUS}70%`], [75, "middle", `${MINUS}35%`], [150, "end", "0%"]].forEach(([tx, anchor, t]) =>
+      svg.append("text").attr("class", "axis-label").attr("x", tx).attr("y", 27).attr("text-anchor", anchor).text(t));
+    svg.append("rect").attr("x", 172).attr("y", 4).attr("width", 10).attr("height", 10).attr("fill", ORANGE);
+    svg.append("text").attr("class", "axis-label").attr("x", 188).attr("y", 13).text("still at its peak");
+  });
 }
 
 function stateFocus() {
@@ -298,7 +331,20 @@ function slopeChart() {
     .attr("class", "slope-bg")
     .attr("x1", xL).attr("y1", ([, v]) => y(v.ratePeak)).attr("x2", xR).attr("y2", ([, v]) => y(v.rateNow));
 
+  svg.append("line").attr("class", "ref-line").attr("x1", xL).attr("x2", xR).attr("y1", y(NAT.ratePeak)).attr("y2", y(NAT.ratePeak));
+  svg.append("line").attr("class", "slope-us").attr("x1", xL).attr("y1", y(NAT.ratePeak)).attr("x2", xR).attr("y2", y(NAT.rateNow));
+
   svg.append("g").attr("class", "slope-fg");
+
+  const note = svg.append("g");
+  const noteRow = (yy, text, bold) => note.append("text").attr("class", "chart-note halo").style("font-weight", bold ? 700 : null)
+    .attr("x", xR - 4).attr("y", yy).attr("text-anchor", "end").text(text);
+  noteRow(44, "A steep fall is not a low rate.", true);
+  if (HIGH_STILL.length) {
+    noteRow(58, joinNames(HIGH_STILL));
+    noteRow(72, "fell by more than half and are still");
+    noteRow(86, `above the U.S. rate at its peak (${NAT.ratePeak}).`);
+  }
 
   svg.append("g").attr("class", "slope-hits").selectAll("line.slope-hit").data(ENTRIES, (d) => d[0]).join("line")
     .attr("class", "slope-hit")
@@ -318,9 +364,19 @@ function drawSlopeFg() {
   const colour = ({ name, v }) => name === selected ? INK : name === preview ? "#555" : v.pctChange === 0 ? ORANGE : BLUE;
 
   // stagger first, then draw each item's own labels inside its g.lk so they fade with the line
-  const right = stagger(items.map((it) => ({ key: it.name, ty: y(it.v.rateNow), y: y(it.v.rateNow) })), 13);
-  const left = stagger(items.map((it) => ({ key: it.name, ty: y(it.v.ratePeak), y: y(it.v.ratePeak) })), 12);
+  const usR = [{ key: "__us_now", ty: y(NAT.rateNow), y: y(NAT.rateNow), text: `U.S. ${pctStr(NAT.pctChange)}`, fill: INK },
+    { key: "__us_peak", ty: y(NAT.ratePeak), y: y(NAT.ratePeak), text: "U.S. rate at its peak", fill: GRAY }];
+  const usL = [{ key: "__us_left", ty: y(NAT.ratePeak), y: y(NAT.ratePeak), text: `U.S. ${NAT.ratePeak}`, fill: INK }];
+  const right = stagger([...items.map((it) => ({ key: it.name, ty: y(it.v.rateNow), y: y(it.v.rateNow) })), ...usR], 13);
+  const left = stagger([...items.map((it) => ({ key: it.name, ty: y(it.v.ratePeak), y: y(it.v.ratePeak) })), ...usL], 12);
   const rPos = new Map(right.map((d) => [d.key, d])), lPos = new Map(left.map((d) => [d.key, d]));
+
+  [...right.filter((d) => d.text), ...left.filter((d) => d.text)].forEach((d) => {
+    const isR = rPos.has(d.key) && right.includes(d);
+    if (isR && Math.abs(d.y - d.ty) > 2) g.append("line").attr("class", "leader").attr("x1", xR + 3).attr("y1", d.ty).attr("x2", xR + 9).attr("y2", d.y);
+    g.append("text").attr("class", "slope-label halo").attr("fill", d.fill).attr("x", isR ? xR + 12 : xL - 8).attr("y", d.y)
+      .attr("dy", "0.32em").attr("text-anchor", isR ? null : "end").text(d.text);
+  });
 
   items.forEach((it) => {
     const { name, v } = it, c = colour(it), isSel = name === selected;
@@ -405,6 +461,14 @@ function peakTiming() {
   svg.append("text").attr("class", "axis-label").attr("transform", `translate(14,${(m.top + H - m.bottom) / 2}) rotate(-90)`).attr("text-anchor", "middle").text("death rate per 100k at peak");
   svg.append("text").attr("class", "axis-label").attr("x", (m.left + W - m.right) / 2).attr("y", H - 4).attr("text-anchor", "middle").text("month the state peaked");
 
+  const xN = x(X[NAT.peakIdx]);
+  svg.append("line").attr("class", "slope-us").attr("x1", xN).attr("x2", xN).attr("y1", 32).attr("y2", H - m.bottom);
+  const tnote = (yy, anchor, dx, text, bold) => svg.append("text").attr("class", "chart-note halo").style("font-weight", bold ? 700 : null)
+    .attr("x", xN + dx).attr("y", yy).attr("text-anchor", anchor).text(text);
+  tnote(14, "middle", 0, `U.S. peak, ${monthYear(NAT.peakIdx)}`, true);
+  tnote(28, "end", -8, `${N_EARLY} states peaked by then`);
+  tnote(28, "start", 8, `${N_LATE} peaked later`);
+
   svg.append("g").attr("class", "timing-dots").selectAll("circle").data(ENTRIES).join("circle")
     .attr("class", "timing-dot")
     .attr("cx", ([, v]) => x(xOf(v.peakIdx)))
@@ -425,6 +489,11 @@ function drawTimingLabels() {
   const { x, y, W } = timing;
   const anchors = new Map(); // name -> { text, dy }
   const add = (name, text, dy) => { if (name && !anchors.has(name)) anchors.set(name, { text, dy }); };
+  const first = d3.least(ENTRIES, ([, v]) => v.peakIdx)[0], tallest = d3.greatest(ENTRIES, ([, v]) => v.ratePeak)[0];
+  add(first, `${first}, first to peak`);
+  add(tallest, tallest);
+  add(BY_DROP[0][0], stateLabel(...BY_DROP[0]), 14);
+  ENTRIES.filter(([, v]) => v.pctChange === 0).forEach(([n]) => add(n, `${n}, at its peak now`));
   add(selected, selected);
   if (preview && preview !== selected) add(preview, preview);
   for (const [name, { text, dy }] of anchors) {
@@ -442,6 +511,7 @@ function drawTimingLabels() {
 nationalTrend();
 drugsIndexed();
 renderMap();
+shadeLegends();
 statePicker();
 slopeChart();
 smallMultiples();
