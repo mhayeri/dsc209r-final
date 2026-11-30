@@ -67,10 +67,17 @@
         </p>
         <div class="geo">
           <div class="map-col">
+            <p class="try">Try it: color the map by the death rate now, and watch <span data-fact="highStill">District of Columbia and West Virginia</span>.</p>
+            <div class="metric-toggle" role="radiogroup" aria-labelledby="map-metric-label">
+              <span class="metric-label" id="map-metric-label">Color the map by</span>
+              <label><input type="radio" name="map-metric" value="change" checked /><span>Change from its own peak</span></label><label><input type="radio" name="map-metric" value="rate" /><span>Death rate now</span></label>
+            </div>
             <figure>
               <svg id="map" viewBox="0 0 975 610" aria-label="U.S. map shaded by change from each state's peak"></svg>
-              <div class="shade-legend"></div>
-              <figcaption>Darker blue means a larger drop from that state's own peak. Orange: still at its peak. The black outline is the state you picked.</figcaption>
+              <div class="shade-legend" id="map-legend"></div>
+              <p class="sel-readout" id="map-readout" aria-live="polite"></p>
+              <p class="sel-readout brush-note" id="map-brush-note" hidden></p>
+              <figcaption id="map-caption">Darker blue means a larger drop from that state's own peak. Orange: still at its peak. The black outline is the state you picked.</figcaption>
             </figure>
           </div>
           <div class="focus-col">

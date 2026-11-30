@@ -68,6 +68,21 @@ const HIGH_STILL = BY_DROP.filter(([, v]) => v.pctChange <= -50 && v.rateNow > N
 const N_EARLY = ENTRIES.filter(([, v]) => v.peakIdx <= NAT.peakIdx).length, N_LATE = ENTRIES.length - N_EARLY;
 
 let selected = "California", preview = null;
+let mapMetric = "change"; // "change" | "rate". Written only by setMetric().
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// map metric helpers
+const RATES = ENTRIES.map(([, v]) => v.rateNow);
+const RATE_LO = Math.floor(d3.min(RATES) / 5) * 5, RATE_HI = Math.ceil(d3.max(RATES) / 5) * 5;
+const rateShade = (v) => d3.interpolateRdPu(0.10 + 0.75 * Math.max(0, Math.min(1, (v - RATE_LO) / (RATE_HI - RATE_LO))));
+const RATE_RANK = (name) => 1 + ENTRIES.filter(([, v]) => v.rateNow > data.statePeak[name].rateNow).length;
+const ord = (n) => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th");
+const mapFill = (name) => {
+  const st = data.statePeak[name];
+  if (!st) return "#eee";
+  return mapMetric === "rate" ? rateShade(st.rateNow) : st.pctChange === 0 ? ORANGE : shade(st.pctChange);
+};
+
 function link(sel) {
   return sel.classed("lk", true)
     .on("mouseenter.link", (e, d) => previewState(nm(d)))
@@ -184,37 +199,94 @@ function renderMap() {
   svg.append("g").selectAll("path.state").data(features).join("path")
     .attr("class", "state")
     .attr("d", geoPath)
-    .attr("fill", (f) => {
-      const st = data.statePeak[f.properties.name];
-      return st ? (st.pctChange === 0 ? ORANGE : shade(st.pctChange)) : "#eee";
-    })
+    .attr("fill", (f) => mapFill(nm(f)))
+    .call(mapEvents);
+  svg.append("path").datum(borders).attr("class", "borders").attr("d", geoPath);
+  svg.append("path").attr("class", "sel-outline");
+}
+
+function mapEvents(sel) {
+  return sel
     .on("mousemove", (event, f) => {
-      const st = data.statePeak[f.properties.name];
-      showTip(event, `<strong>${f.properties.name}</strong><br>` +
-        (st ? `${st.pctChange === 0 ? "at its peak" : pctStr(st.pctChange) + " from peak"}<br><span class="tt-sub">peaked ${yearEnding(st.peakIdx)}</span>` : "no comparable value"));
+      const name = f.properties.name, st = data.statePeak[name];
+      const chg = st && (st.pctChange === 0 ? "at its peak" : pctStr(st.pctChange) + " from peak");
+      showTip(event, `<strong>${name}</strong><br>` + (!st ? "no comparable value"
+        : mapMetric === "rate"
+          ? `${fmtRate(st.rateNow)} per 100k now<br><span class="tt-sub">${chg}, peaked ${yearEnding(st.peakIdx)}</span>`
+          : `${chg}<br><span class="tt-sub">${fmtRate(st.rateNow)} per 100k now, peaked ${yearEnding(st.peakIdx)}</span>`));
     })
     .on("mouseleave", hideTip)
     .on("mouseenter.link", (e, f) => previewState(nm(f)))
     .on("mouseleave.link", () => previewState(null))
     .on("click.link", (e, f) => selectState(nm(f)));
-  svg.append("path").datum(borders).attr("class", "borders").attr("d", geoPath);
-  svg.append("path").attr("class", "sel-outline");
+}
+
+function changeLegend(box, gid) {
+  box.selectAll("*").remove();
+  box.append("div").attr("class", "axis-label").text("Change from the state's own peak");
+  const svg = box.append("svg").attr("viewBox", "0 0 260 34");
+  const grad = svg.append("defs").append("linearGradient").attr("id", gid);
+  d3.range(8).forEach((k) => grad.append("stop").attr("offset", `${(k / 7) * 100}%`).attr("stop-color", shade(-70 + (70 * k) / 7)));
+  svg.append("rect").attr("x", 0).attr("y", 4).attr("width", 150).attr("height", 10).attr("fill", `url(#${gid})`);
+  [[0, "start", `${MINUS}70%`], [75, "middle", `${MINUS}35%`], [150, "end", "0%"]].forEach(([tx, anchor, t]) =>
+    svg.append("text").attr("class", "axis-label").attr("x", tx).attr("y", 27).attr("text-anchor", anchor).text(t));
+  svg.append("rect").attr("x", 172).attr("y", 4).attr("width", 10).attr("height", 10).attr("fill", ORANGE);
+  svg.append("text").attr("class", "axis-label").attr("x", 188).attr("y", 13).text("still at its peak");
+}
+
+function rateLegend(box) {
+  box.selectAll("*").remove();
+  box.append("div").attr("class", "axis-label").text(`Deaths per 100,000, ${yearEnding(LAST)}`);
+  const svg = box.append("svg").attr("viewBox", "0 0 260 34");
+  const grad = svg.append("defs").append("linearGradient").attr("id", "rate-grad");
+  d3.range(8).forEach((k) => grad.append("stop").attr("offset", `${(k / 7) * 100}%`).attr("stop-color", rateShade(RATE_LO + ((RATE_HI - RATE_LO) * k) / 7)));
+  svg.append("rect").attr("x", 0).attr("y", 4).attr("width", 150).attr("height", 10).attr("fill", "url(#rate-grad)");
+  [[0, "start", RATE_LO], [75, "middle", (RATE_LO + RATE_HI) / 2], [150, "end", RATE_HI]].forEach(([tx, a, t]) =>
+    svg.append("text").attr("class", "axis-label").attr("x", tx).attr("y", 27).attr("text-anchor", a).text(t));
+  const ux = (150 * (NAT.rateNow - RATE_LO)) / (RATE_HI - RATE_LO);
+  svg.append("line").attr("x1", ux).attr("x2", ux).attr("y1", 1).attr("y2", 17).attr("stroke", "#555").attr("stroke-width", 1.4);
+  svg.append("line").attr("x1", 166).attr("x2", 166).attr("y1", 4).attr("y2", 14).attr("stroke", "#555").attr("stroke-width", 1.4);
+  svg.append("text").attr("class", "axis-label").attr("x", 172).attr("y", 13).text(`U.S. ${fmtRate(NAT.rateNow)}`);
 }
 
 function shadeLegends() {
-  d3.selectAll(".shade-legend").each(function (_, i) {
-    const box = d3.select(this);
-    if (!box.select("svg").empty()) return;
-    box.append("div").attr("class", "axis-label").text("Change from the state's own peak");
-    const svg = box.append("svg").attr("viewBox", "0 0 260 34");
-    const grad = svg.append("defs").append("linearGradient").attr("id", `shade-grad-${i}`);
-    d3.range(8).forEach((k) => grad.append("stop").attr("offset", `${(k / 7) * 100}%`).attr("stop-color", shade(-70 + (70 * k) / 7)));
-    svg.append("rect").attr("x", 0).attr("y", 4).attr("width", 150).attr("height", 10).attr("fill", `url(#shade-grad-${i})`);
-    [[0, "start", `${MINUS}70%`], [75, "middle", `${MINUS}35%`], [150, "end", "0%"]].forEach(([tx, anchor, t]) =>
-      svg.append("text").attr("class", "axis-label").attr("x", tx).attr("y", 27).attr("text-anchor", anchor).text(t));
-    svg.append("rect").attr("x", 172).attr("y", 4).attr("width", 10).attr("height", 10).attr("fill", ORANGE);
-    svg.append("text").attr("class", "axis-label").attr("x", 188).attr("y", 13).text("still at its peak");
-  });
+  d3.selectAll(".shade-legend").each(function (_, i) { changeLegend(d3.select(this), `shade-grad-${i}`); });
+}
+
+function mapLegend() {
+  const box = d3.select("#map-legend");
+  if (box.empty()) return;
+  mapMetric === "rate" ? rateLegend(box) : changeLegend(box, "shade-grad-0");
+}
+
+function setMetric(metric, animate = true) {
+  mapMetric = metric === "rate" ? "rate" : "change";
+  const s = d3.selectAll("#map .state");
+  (animate && !REDUCED ? s.transition("metric").duration(600) : s.interrupt("metric")).attr("fill", (f) => mapFill(nm(f)));
+  mapLegend(); mapText();
+}
+
+function mapText() {
+  const rate = mapMetric === "rate", pct = (n) => Math.abs(rnd(data.statePeak[n].pctChange)) + "%";
+  d3.select("#map").attr("aria-label", rate ? "U.S. map shaded by each state's death rate now" : "U.S. map shaded by change from each state's peak");
+  d3.select("#map-caption").text(rate
+    ? `Darker means a higher death rate in the ${yearEnding(LAST)}. The black outline is the state you picked.`
+    : "Darker blue means a larger drop from that state's own peak. Orange: still at its peak. The black outline is the state you picked.");
+  const top = BY_DROP[0], k = HIGH_STILL.length;
+  let html;
+  if (!k) html = rate ? "Darker states have a higher death rate now." : "Switch to the death rate now to see where each state ended up.";
+  else if (!rate) html = `${joinNames(HIGH_STILL)} ${k === 1 ? "is" : k === 2 ? "are both" : "are all"} down more than half from ${k === 1 ? "its peak" : "their peaks"} (${joinNames(HIGH_STILL.map(pct))}). Switch to the death rate now to see where that leaves them.`;
+  else {
+    const rk = (n) => RATE_RANK(n) === 1 ? "the highest" : `the ${ord(RATE_RANK(n))} highest`;
+    html = "<b>A steep fall is not a low rate.</b> " + HIGH_STILL.map((n, i) => {
+      const v = data.statePeak[n];
+      return i === 0
+        ? `${n} is down ${pct(n)} from its peak, and its death rate now, ${fmtRate(v.rateNow)} per 100k, is ${rk(n)} of the ${ENTRIES.length}.`
+        : `${n} is down ${pct(n)}, and its rate, ${fmtRate(v.rateNow)}, is ${rk(n)}.`;
+    }).join(" ") +
+      (top[1].rateNow < NAT.rateNow ? ` ${top[0]} fell the most and is now below the U.S. rate (${fmtRate(top[1].rateNow)} vs ${fmtRate(NAT.rateNow)}).` : "");
+  }
+  d3.select("#map-readout").html(html);
 }
 
 function stateFocus() {
@@ -645,6 +717,8 @@ nationalTrend();
 drugsIndexed();
 renderMap();
 shadeLegends();
+d3.selectAll('input[name="map-metric"]').on("change", (e) => setMetric(e.target.value));
+setMetric(document.querySelector('input[name="map-metric"]:checked')?.value ?? "change", false);
 statePicker();
 slopeChart();
 smallMultiples();

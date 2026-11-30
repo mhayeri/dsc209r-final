@@ -110,7 +110,7 @@ figcaption { font-size: 0.82rem; color: var(--muted); margin-top: 0.35em; max-wi
 .linked.previewing .lk:not(.is-sel):not(.is-prev) { opacity: 0.25; }
 
 .shade-legend { margin: 0.3em 0; font-size: 0.72rem; color: var(--muted); }
-.shade-legend svg { width: 260px; height: auto; display: block; }
+.shade-legend svg { width: 260px; height: auto; display: block; overflow: visible; }
 
 .multiples { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.7em 0.9em; }
 .mini h4 { font-size: 0.8rem; margin: 0 0 0.1em; }
@@ -146,3 +146,22 @@ figcaption { font-size: 0.82rem; color: var(--muted); margin-top: 0.35em; max-wi
 .writeup p { margin: 0.4em 0; }
 footer { margin-top: 2.5em; font-size: 0.82rem; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 1em; }
 footer a { font-weight: 600; }
+
+/* try-it prompts and link-style buttons */
+.try { font-size: 0.9rem; color: #333; margin: 0.2em 0 0.5em; max-width: 66ch; }
+.linklike { background: none; border: 0; padding: 0; font: inherit; color: var(--blue); text-decoration: underline; cursor: pointer; }
+.linklike:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* map metric toggle (real radios, drawn as a segmented control) */
+.metric-toggle { display: flex; flex-wrap: wrap; align-items: center; font-size: 0.86rem; margin: 0.2em 0 0.5em; }
+.metric-label { font-weight: 600; margin-right: 0.7em; }
+.metric-toggle label { position: relative; cursor: pointer; }
+.metric-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.metric-toggle label span { display: inline-block; padding: 0.28em 0.75em; border: 1px solid var(--ink); background: #fff; color: var(--ink); }
+.metric-toggle label:first-of-type span { border-radius: 0.3em 0 0 0.3em; }
+.metric-toggle label:last-of-type span { border-radius: 0 0.3em 0.3em 0; border-left: 0; }
+.metric-toggle input:checked + span { background: var(--ink); color: #fff; }
+.metric-toggle input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+#map-readout { min-height: 4.5em; }
+.brush-note { min-height: 0; }
