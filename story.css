@@ -169,6 +169,7 @@ footer a { font-weight: 600; }
 /* D.C. callout */
 .dc-callout { stroke: #999; stroke-width: 1; }
 .dc-callout.is-sel { stroke: var(--ink); stroke-width: 2.6; }
+#map.brushing .dc-callout:not(.is-out):not(.is-sel) { stroke: #444; stroke-width: 1.2; }
 .dc-label { font-size: 17px; fill: var(--muted); pointer-events: none; }
 
 /* brush on the timing chart */
