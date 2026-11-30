@@ -182,3 +182,7 @@ footer a { font-weight: 600; }
 .brush-outline { fill: none; stroke: #444; stroke-width: 1.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
 #chart-timing.brushing .timing-dot:not(.is-out):not(.is-sel):not(.is-prev), #chart-spread.brushing .spread-dot:not(.is-out):not(.is-sel):not(.is-prev) { stroke: #444; stroke-width: 1; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+/* locator inset */
+.loc-state { stroke: #fff; stroke-width: 0.5; vector-effect: non-scaling-stroke; }
+.timing-locator { pointer-events: none; }

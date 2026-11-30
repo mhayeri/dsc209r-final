@@ -642,6 +642,12 @@ function peakTiming() {
   tnote(28, "end", -8, `${N_EARLY} states peaked by then`);
   tnote(28, "start", 8, `${N_LATE} peaked later`);
 
+  const loc = svg.append("g").attr("class", "timing-locator").attr("transform", "translate(62,46) scale(0.21)");
+  loc.selectAll("path").data(features).join("path").attr("class", "loc-state").attr("d", geoPath)
+    .attr("fill", (f) => { const st = data.statePeak[nm(f)]; return st ? (st.pctChange === 0 ? ORANGE : shade(st.pctChange)) : "#eee"; });
+  loc.append("path").attr("class", "brush-outline");
+  svg.append("text").attr("class", "axis-label").attr("x", 62).attr("y", 42).style("pointer-events", "none").text("where the brushed states are");
+
   const brush = d3.brushX()
     .extent([[m.left, m.top - 6], [W - m.right, H - m.bottom]])
     .touchable(() => false)
