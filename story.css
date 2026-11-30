@@ -164,9 +164,21 @@ footer a { font-weight: 600; }
 .metric-toggle input:checked + span { background: var(--ink); color: #fff; }
 .metric-toggle input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
 #map-readout { min-height: 4.5em; }
-.brush-note { min-height: 0; }
+.brush-note { min-height: 0; margin-bottom: 0.8em; }
 
 /* D.C. callout */
 .dc-callout { stroke: #999; stroke-width: 1; }
 .dc-callout.is-sel { stroke: var(--ink); stroke-width: 2.6; }
 .dc-label { font-size: 17px; fill: var(--muted); pointer-events: none; }
+
+/* brush on the timing chart */
+.timing-brush .selection { fill: var(--ink); fill-opacity: 0.06; stroke: var(--ink); stroke-opacity: 0.4; shape-rendering: crispEdges; }
+#chart-timing.brush-dragging .timing-dot { pointer-events: none; }
+.brush-readout { min-height: 6em; }
+#map .state.is-out, .timing-dot.is-out, .spread-dot.is-out, .loc-state.is-out { fill: #e3e3e3; }
+#chart-slope.brushing .slope-bg { stroke: #6b6b6b; stroke-width: 1.3; }
+#chart-slope.brushing .slope-bg.is-out { stroke: #ececec; stroke-width: 1; }
+#chart-slope.brushing .slope-fg .lk.is-out:not(.is-sel):not(.is-prev) { opacity: 0.15; }
+.brush-outline { fill: none; stroke: #444; stroke-width: 1.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+#chart-timing.brushing .timing-dot:not(.is-out):not(.is-sel):not(.is-prev), #chart-spread.brushing .spread-dot:not(.is-out):not(.is-sel):not(.is-prev) { stroke: #444; stroke-width: 1; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }

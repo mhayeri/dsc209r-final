@@ -115,6 +115,7 @@
           <figcaption>Deaths per 100,000 at each state's peak and in the year ending <span data-fact="latestLabel">May 2026</span>. Blue: the five largest drops. Orange: still at its peak. Black: your state. Hover a line to preview a state. Click to select it.</figcaption>
         </figure>
         <p class="sel-readout" id="slope-readout"></p>
+        <p class="sel-readout brush-note" hidden></p>
       </section>
 
       <!-- Act 5: small multiples (Derek) -->
@@ -134,10 +135,13 @@
         <p class="say">
           Why is the drop so uneven? Part of the answer is timing. Each dot is one state, placed at the month it peaked and its rate at that peak. The peaks are spread over about <span data-fact="peakSpanYears">9</span> years, from <span data-fact="firstPeakState">Pennsylvania</span> in <span data-fact="firstPeakYear">2017</span> to <span data-fact="holdout">New Mexico</span> now. So a state that peaked late has had less time to fall, and only <span data-fact="nWithin6">20</span> of <span data-fact="nStates">51</span> peaked within six months of the national peak.
         </p>
+        <p class="try">Try it: drag across the chart to pick the states that peaked in a window of time. Or jump to <button type="button" class="linklike" data-brush="early">the early peaks, before 2022</button> or <button type="button" class="linklike" data-brush="late">the late peaks, 2024 on</button>.</p>
         <figure>
           <svg id="chart-timing" viewBox="0 0 900 360" aria-label="Each state's peak month and peak rate"></svg>
           <div class="shade-legend"></div>
-          <figcaption>Each state's peak month (x) and death rate per 100,000 at that peak (y). Color shows the change since that peak. The dashed line is the U.S. peak.</figcaption>
+          <p class="sel-readout brush-readout" id="brush-readout"></p>
+          <p class="sr-only" id="brush-live" aria-live="polite"></p>
+          <figcaption>Each state's peak month (x) and death rate per 100,000 at that peak (y). Color shows the change since that peak. The dashed line is the U.S. peak. Drag sideways to brush a window of months. Brushed states keep their color on the map, the slope chart and the takeaway strip. The rest turn gray.</figcaption>
         </figure>
         <p class="sel-readout" id="timing-readout"></p>
       </section>
@@ -153,6 +157,7 @@
           <figcaption>One dot per state, placed by its change from its own peak, stacked to avoid overlap. The dashed line is the U.S. figure. Black outline: your state.</figcaption>
         </figure>
         <p class="sel-readout" id="spread-readout"></p>
+        <p class="sel-readout brush-note" hidden></p>
         <p class="say">
           A large drop is also not the same as a low rate. <span data-fact="highStill">District of Columbia and West Virginia</span> cut their rates by more than half and are still above the rate the whole country had at its peak (<span data-fact="natPeakRate">33.6</span> per 100,000). <span data-fact="nAboveNatNow">19</span> states are above the U.S. rate today. The national decline is real. It is not finished everywhere.
         </p>

@@ -69,7 +69,10 @@ const N_EARLY = ENTRIES.filter(([, v]) => v.peakIdx <= NAT.peakIdx).length, N_LA
 
 let selected = "California", preview = null;
 let mapMetric = "change"; // "change" | "rate". Written only by setMetric().
+let brushed = null; // null = no brush, else Set of state names. Written only by setBrush().
+let brushIdx = null; // [lo, hi] inclusive period indices. Written only by setBrush().
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const MED_ALL_CHG = d3.median(ENTRIES, ([, v]) => v.pctChange), MED_ALL_RATE = d3.median(ENTRIES, ([, v]) => v.rateNow);
 
 // map metric helpers
 const RATES = ENTRIES.map(([, v]) => v.rateNow);
@@ -202,6 +205,7 @@ function renderMap() {
     .attr("fill", (f) => mapFill(nm(f)))
     .call(mapEvents);
   svg.append("path").datum(borders).attr("class", "borders").attr("d", geoPath);
+  svg.append("path").attr("class", "brush-outline");
   const dc = features.find((f) => f.properties.name === "District of Columbia");
   if (dc) {
     const [cx, cy] = geoPath.centroid(dc), bx = cx + 78, by = cy + 28;
@@ -366,7 +370,83 @@ function highlight() {
   d3.selectAll("#chart-spread .spread-dot")
     .attr("r", (d) => nm(d) === selected ? 7 : nm(d) === preview ? 6.5 : 5.5);
   drawSlopeFg(); drawTimingLabels(); drawSpreadLabels();
+  applyBrush();
 }
+
+// ---------------------------------------------------------------- brush on the peak-timing chart
+const BRUSH_MARKS = "#map .state, #chart-timing .timing-dot, #chart-timing .loc-state, #chart-spread .spread-dot, #chart-slope .slope-bg, #chart-slope .slope-fg .lk";
+let outlineKey = null;
+
+function setBrush(sel) {
+  if (!sel) { brushed = null; brushIdx = null; }
+  else {
+    const toIdx = (px) => (timing.x.invert(px) - X[0]) * 12;
+    const lo = Math.max(0, Math.ceil(toIdx(sel[0]) - 1e-6)), hi = Math.min(LAST, Math.floor(toIdx(sel[1]) + 1e-6));
+    brushIdx = [lo, hi];
+    brushed = new Set(ENTRIES.filter(([, v]) => v.peakIdx >= lo && v.peakIdx <= hi).map(([n]) => n));
+  }
+  applyBrush(); updateBrushReadout();
+  const key = brushed && brushed.size ? [...brushed].sort().join("|") : "";
+  if (key !== outlineKey) {
+    outlineKey = key;
+    const d = key ? geoPath(topojson.merge(us, us.objects.states.geometries.filter((g) => brushed.has(g.properties.name)))) : null;
+    d3.selectAll(".brush-outline").attr("d", d);
+  }
+}
+
+function applyBrush() {
+  const on = !!brushed;
+  d3.selectAll("#map, #chart-timing, #chart-spread, #chart-slope").classed("brushing", on);
+  d3.selectAll(BRUSH_MARKS).classed("is-out", (d) => on && !brushed.has(nm(d)));
+  if (on) d3.selectAll("#chart-slope .slope-bg").filter((d) => brushed.has(d[0])).raise();
+}
+
+function updateBrushReadout() {
+  const box = d3.select("#brush-readout"), notes = d3.selectAll(".brush-note");
+  if (box.empty()) return;
+  const clear = `<button type="button" class="linklike" data-brush="clear">Clear the brush</button>`;
+  if (!brushed) {
+    box.html(`No window picked. All ${ENTRIES.length} states are shown.`);
+    notes.attr("hidden", true).html(""); return;
+  }
+  const [lo, hi] = brushIdx, n = brushed.size, names = [...brushed].sort();
+  const win = lo > hi ? "in that window" : lo === hi ? `in ${monthYear(lo)}` : `between ${monthYear(lo)} and ${monthYear(hi)}`;
+  const us = `U.S. ${pctStr(NAT.pctChange)}`, usRate = `U.S. ${fmtRate(NAT.rateNow)}`;
+  const mine = `<b>${selected}</b> is ${brushed.has(selected) ? "" : "not "}one of them.`;
+  let html;
+  if (n === 0) html = `No state peaked ${win}. Drag a wider window. ${clear}`;
+  else if (n === 1) {
+    const v = data.statePeak[names[0]];
+    html = `<b>1 state</b> peaked ${win}: ${names[0]}. ` +
+      (v.pctChange === 0 ? `It is still at its peak (${us}). ` : `Change from peak ${pctStr(v.pctChange)} (${us}). `) +
+      `Rate now ${fmtRate(v.rateNow)} per 100k (${usRate}). ` +
+      (names[0] === selected ? "" : `<b>${selected}</b> is not that state. `) + clear;
+  } else {
+    const vs = names.map((k) => data.statePeak[k]);
+    html = `<b>${n} states</b> peaked ${win}${n <= 10 ? ": " + joinNames(names) : ""}. ` +
+      `Median change from peak ${pctStr(d3.median(vs, (v) => v.pctChange))} (all ${ENTRIES.length}: ${pctStr(MED_ALL_CHG)}). ` +
+      `Median rate now ${fmtRate(d3.median(vs, (v) => v.rateNow))} per 100k (all ${ENTRIES.length}: ${fmtRate(MED_ALL_RATE)}). ${mine} ` +
+      `<a href="#act-map">See them on the map</a>. ${clear}`;
+  }
+  box.html(html);
+  notes.attr("hidden", null).html(n === 0
+    ? `No state is in the window you brushed in the peak timing chart, so every state here is grayed out. ${clear}`
+    : `Only the ${n} state${n === 1 ? "" : "s"} you brushed in the peak timing chart ${n === 1 ? "is" : "are"} highlighted here. The rest are grayed out. ${clear}`);
+}
+
+function brushPreset(kind) {
+  const { x, W, m, brush, gBrush } = timing;
+  if (!brush) return;
+  const half = 1 / 24;
+  const range = kind === "early" ? [x(2017 - half), x(2022 - half)] : kind === "late" ? [x(2024 - half), W - m.right] : null;
+  (range && !REDUCED ? gBrush.transition().duration(500) : gBrush).call(brush.move, range);
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-brush]"); if (!b) return;
+  const act = b.closest(".act");
+  brushPreset(b.dataset.brush);
+  if (!b.isConnected && act) { const h = act.querySelector("h2"); h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true }); }
+});
 
 function updateReadouts() {
   const v = data.statePeak[selected], n = `<b>${selected}</b>`;
@@ -389,6 +469,7 @@ function updateReadouts() {
       ? `${n} is at its peak, while the U.S. is down ${Math.abs(rnd(NAT.pctChange))}%.`
       : `${n} is down ${Math.abs(rnd(v.pctChange))}%, ` +
         (diff === 0 ? "the same as the U.S." : `${Math.abs(diff)} percentage points ${diff > 0 ? "more" : "less"} than the U.S.`));
+  updateBrushReadout();
 }
 
 // ---------------------------------------------------------------- Act 4: slope chart
@@ -554,12 +635,22 @@ function peakTiming() {
   svg.append("text").attr("class", "axis-label").attr("x", (m.left + W - m.right) / 2).attr("y", H - 4).attr("text-anchor", "middle").text("month the state peaked");
 
   const xN = x(X[NAT.peakIdx]);
-  svg.append("line").attr("class", "slope-us").attr("x1", xN).attr("x2", xN).attr("y1", 32).attr("y2", H - m.bottom);
+  svg.append("line").attr("class", "slope-us").style("pointer-events", "none").attr("x1", xN).attr("x2", xN).attr("y1", 32).attr("y2", H - m.bottom);
   const tnote = (yy, anchor, dx, text, bold) => svg.append("text").attr("class", "chart-note halo").style("font-weight", bold ? 700 : null)
     .attr("x", xN + dx).attr("y", yy).attr("text-anchor", anchor).text(text);
   tnote(14, "middle", 0, `U.S. peak, ${monthYear(NAT.peakIdx)}`, true);
   tnote(28, "end", -8, `${N_EARLY} states peaked by then`);
   tnote(28, "start", 8, `${N_LATE} peaked later`);
+
+  const brush = d3.brushX()
+    .extent([[m.left, m.top - 6], [W - m.right, H - m.bottom]])
+    .touchable(() => false)
+    .on("start.drag", () => svg.classed("brush-dragging", true))
+    .on("end.drag", () => svg.classed("brush-dragging", false))
+    .on("brush.set", ({ selection }) => setBrush(selection))
+    .on("end.set", ({ selection }) => { setBrush(selection); d3.select("#brush-live").text(d3.select("#brush-readout").text()); });
+  const gBrush = svg.append("g").attr("class", "timing-brush").call(brush);
+  Object.assign(timing, { brush, gBrush });
 
   svg.append("g").attr("class", "timing-dots").selectAll("circle").data(ENTRIES).join("circle")
     .attr("class", "timing-dot")
