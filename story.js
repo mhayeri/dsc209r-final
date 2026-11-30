@@ -202,6 +202,14 @@ function renderMap() {
     .attr("fill", (f) => mapFill(nm(f)))
     .call(mapEvents);
   svg.append("path").datum(borders).attr("class", "borders").attr("d", geoPath);
+  const dc = features.find((f) => f.properties.name === "District of Columbia");
+  if (dc) {
+    const [cx, cy] = geoPath.centroid(dc), bx = cx + 78, by = cy + 28;
+    svg.append("line").attr("class", "leader").attr("x1", cx).attr("y1", cy).attr("x2", bx - 11).attr("y2", by - 5);
+    svg.append("circle").datum(dc).attr("class", "state dc-callout").attr("cx", bx).attr("cy", by).attr("r", 13)
+      .attr("fill", mapFill(nm(dc))).call(mapEvents);
+    svg.append("text").attr("class", "dc-label").attr("x", bx).attr("y", by + 30).attr("text-anchor", "middle").text("D.C.");
+  }
   svg.append("path").attr("class", "sel-outline");
 }
 
