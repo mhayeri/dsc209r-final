@@ -31,6 +31,7 @@ a { color: var(--blue); }
 .page-head .lede { font-size: 1.05rem; color: #333; max-width: 68ch; margin: 0.4em 0 0.6em; }
 .byline { font-size: 0.85rem; color: var(--muted); margin: 0; }
 .why { max-width: 68ch; font-size: 0.95rem; color: #333; border-left: 3px solid var(--blue); padding-left: 0.8em; margin: 0.2em 0 0.8em; }
+.watch { font-size: 0.85rem; font-weight: 600; margin: 0.5em 0 0; }
 
 /* ---- acts ---- */
 .act { padding: 2.4em 0 0.6em; border-top: 1px solid var(--rule); margin-top: 2em; }
@@ -50,6 +51,11 @@ a { color: var(--blue); }
 figure { margin: 0.4em 0 0.6em; }
 figure svg { width: 100%; height: auto; display: block; }
 figcaption { font-size: 0.82rem; color: var(--muted); margin-top: 0.35em; max-width: 70ch; }
+
+/* demo video */
+.video { max-width: 720px; }
+.video-frame { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 0; background: var(--ink); }
+@media print { .video-frame { display: none; } .video figcaption a::after { content: " (" attr(href) ")"; } }
 
 .axis text { font-size: 10px; fill: var(--muted); }
 .axis .domain, .axis line { stroke: #ccc; }
